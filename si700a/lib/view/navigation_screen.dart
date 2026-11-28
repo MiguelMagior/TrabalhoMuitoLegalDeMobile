@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
+
+import '../bloc/history_bloc.dart';
+import '../bloc/overview_bloc.dart';
+import '../bloc/plan_bloc.dart';
+import '../config/app_theme.dart';
 import 'home_screen.dart';
 import 'insert_screen.dart';
 import 'record_screen.dart';
 import 'profile_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
+  const MainNavigationScreen({
+    super.key,
+    required this.history,
+    required this.plans,
+    required this.overview,
+    required this.onSignOut,
+  });
+
+  final HistoryBloc history;
+  final PlanBloc plans;
+  final OverviewBloc overview;
+  final Future<void> Function() onSignOut;
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
@@ -20,15 +36,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          HomeScreen(),
-          InsertScreen(),
-          RecordScreen(),
-          ProfileScreen(),
+          HomeScreen(bloc: widget.overview),
+          InsertScreen(bloc: widget.plans),
+          RecordScreen(bloc: widget.history),
+          ProfileScreen(bloc: widget.overview, onSignOut: widget.onSignOut),
         ],
       ),
 
-      bottomNavigationBar: 
-      BottomNavigationBar(
+      bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
           setState(() {
@@ -36,7 +51,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           });
         },
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.red,
+        selectedItemColor: AppTheme.accent,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_outlined),

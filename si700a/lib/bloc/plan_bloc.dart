@@ -1,0 +1,105 @@
+import 'dart:async';
+
+import '../model/workout_plan.dart';
+import '../provider/workout_data_provider.dart';
+
+enum PlanSaveResult {
+  saved,
+  missingName,
+  missingStepName,
+  tooManySteps,
+  failed,
+  busy,
+}
+
+class PlanBloc {
+  PlanBloc(this._provider) {
+    _subscription = _provider.planChanges.listen((_) => _publish());
+  }
+
+  final WorkoutDataProvider _provider;
+  final _changes = StreamController<void>.broadcast();
+  late final StreamSubscription<List<WorkoutPlan>> _subscription;
+  String? _editingId;
+  WorkoutCategory _category = WorkoutCategory.strength;
+  final Set<int> _weekdays = {DateTime.monday, DateTime.friday};
+  bool _alarmEnabled = false;
+  bool _saving = false;
+
+  Stream<void> get changes => _changes.stream;
+  List<WorkoutPlan> get editablePlans => _provider.plans;
+  String? get editingId => _editingId;
+  WorkoutCategory get category => _category;
+  Set<int> get weekdays => Set.unmodifiable(_weekdays);
+  bool get alarmEnabled => _alarmEnabled;
+  bool get saving => _saving;
+
+  void edit(WorkoutPlan? plan) {
+    if (_saving) return;
+    _editingId = plan?.id;
+    _category = plan?.category ?? WorkoutCategory.strength;
+    _weekdays
+      ..clear()
+      ..addAll(plan?.weekdays ?? [DateTime.monday, DateTime.friday]);
+    _alarmEnabled = plan?.alarmEnabled ?? false;
+    _publish();
+  }
+
+  void selectCategory(WorkoutCategory category) {
+    _category = category;
+    _publish();
+  }
+
+  void toggleDay(int day) {
+    if (!_weekdays.remove(day)) _weekdays.add(day);
+    _publish();
+  }
+
+  void setAlarm(bool value) {
+    _alarmEnabled = value;
+    _publish();
+  }
+
+  Future<PlanSaveResult> save(String name, List<WorkoutStep> steps) async {
+    if (_saving) return PlanSaveResult.busy;
+    final title = name.trim();
+    if (title.isEmpty) return PlanSaveResult.missingName;
+    if (steps.isEmpty || steps.any((step) => step.name.trim().isEmpty)) {
+      return PlanSaveResult.missingStepName;
+    }
+    if (steps.length > 12) return PlanSaveResult.tooManySteps;
+
+    _saving = true;
+    _publish();
+    try {
+      final plan = await _provider.savePlan(
+        id: _editingId,
+        name: title,
+        category: _category,
+        weekdays: _weekdays.toList()..sort(),
+        steps: steps
+            .map((step) => WorkoutStep(step.name.trim(), step.detail.trim()))
+            .toList(),
+        alarmEnabled: _alarmEnabled,
+      );
+      _editingId = plan.id;
+      return PlanSaveResult.saved;
+    } on Exception {
+      return PlanSaveResult.failed;
+    } on StateError {
+      return PlanSaveResult.failed;
+    } finally {
+      _saving = false;
+      _publish();
+    }
+  }
+
+  void _publish() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  void dispose() {
+    unawaited(_subscription.cancel());
+    unawaited(_changes.close());
+  }
+}
