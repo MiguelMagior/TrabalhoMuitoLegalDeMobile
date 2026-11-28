@@ -1,17 +1,12 @@
-# si700a
+# Pacote Flutter si700a
 
-A new Flutter project.
+Este diretório contém o código do aplicativo e os projetos de plataforma. O ponto de entrada é [`lib/main.dart`](lib/main.dart), e os testes dos fluxos de treino ficam em [`test/`](test/).
 
-## Getting Started
+Execute os comandos Flutter neste diretório, onde estão `pubspec.yaml` e `pubspec.lock`.
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get --enforce-lockfile
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+No aplicativo, toque em **Entrar** para usar a demonstração com dados em memória. Consulte o [README principal](../README.md) para ver os pré-requisitos do Android, os comandos de análise, teste e compilação e o estado da integração com Firebase.
