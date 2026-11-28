@@ -1,33 +1,33 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
+
+import '../bloc/overview_bloc.dart';
+
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, required this.bloc, required this.onSignOut});
+
+  final OverviewBloc bloc;
+  final Future<void> Function() onSignOut;
 
   @override
   Widget build(BuildContext context) {
+    final profile = bloc.profile;
+    final weight = profile?.weightKg;
+    final height = profile?.heightM;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
+      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // --- CARD 1: INFORMAÇÕES DO USUÁRIO ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
                     // Avatar do Usuário
@@ -36,7 +36,7 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 48,
-                          backgroundColor: Colors.red,
+                          backgroundColor: AppTheme.accent,
                           child: const Icon(
                             Icons.person,
                             size: 56,
@@ -60,16 +60,10 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    const Text(
-                      'Nome do Usuário',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const Text('Nome do Usuário', style: AppTheme.title),
                     const SizedBox(height: 4),
                     Text(
-                      'usuario@email.com',
+                      profile?.email ?? '',
                       style: TextStyle(
                         fontSize: 15,
                         color: Colors.grey.shade600,
@@ -79,46 +73,55 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 2: MÉTRICAS / ESTATÍSTICAS DO ATLETA ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Row(
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _StatItem(title: 'PESO', value: '75 kg'),
-                    _StatItem(title: 'ALTURA', value: '1.78 m'),
-                    _StatItem(title: 'TREINOS', value: '42'),
+                    _StatItem(
+                      title: 'PESO',
+                      value: weight == null
+                          ? '—'
+                          : '${weight.toStringAsFixed(0)} kg',
+                    ),
+                    _StatItem(
+                      title: 'ALTURA',
+                      value: height == null
+                          ? '—'
+                          : '${height.toStringAsFixed(2)} m',
+                    ),
+                    StreamBuilder<void>(
+                      stream: bloc.changes,
+                      builder: (context, snapshot) => _StatItem(
+                        title: 'TREINOS',
+                        value: '${bloc.summary.total}',
+                      ),
+                    ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 3: OPÇÕES E CONFIGURAÇÕES ---
               Material(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                elevation: 2, 
+                elevation: 2,
                 shadowColor: Colors.black26,
-                clipBehavior: Clip.antiAlias, 
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.flag_outlined, color: Colors.red),
+                      leading: const Icon(
+                        Icons.flag_outlined,
+                        color: AppTheme.accent,
+                      ),
                       title: const Text(
                         'Minhas Metas',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -128,7 +131,10 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     ListTile(
-                      leading: const Icon(Icons.notifications_none, color: Colors.red),
+                      leading: const Icon(
+                        Icons.notifications_none,
+                        color: AppTheme.accent,
+                      ),
                       title: const Text(
                         'Lembretes de Treino',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -138,7 +144,10 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     ListTile(
-                      leading: const Icon(Icons.military_tech_outlined, color: Colors.red),
+                      leading: const Icon(
+                        Icons.military_tech_outlined,
+                        color: AppTheme.accent,
+                      ),
                       title: const Text(
                         'Conquistas',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -148,22 +157,19 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     ListTile(
-                      leading: const Icon(Icons.logout, color: Colors.red),
+                      leading: const Icon(Icons.logout, color: AppTheme.accent),
                       title: const Text(
                         'Sair da Conta',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.red,
+                          color: AppTheme.accent,
                         ),
                       ),
-                      onTap: () {
-                        // Ação de logout
-                      },
+                      onTap: onSignOut,
                     ),
                   ],
                 ),
-              )
-
+              ),
             ],
           ),
         ),
@@ -176,10 +182,7 @@ class _StatItem extends StatelessWidget {
   final String title;
   final String value;
 
-  const _StatItem({
-    required this.title,
-    required this.value,
-  });
+  const _StatItem({required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -196,10 +199,7 @@ class _StatItem extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
       ],
     );

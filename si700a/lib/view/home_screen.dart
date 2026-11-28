@@ -1,17 +1,36 @@
-import 'package:flutter/material.dart';
 import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../bloc/overview_bloc.dart';
+import '../config/app_theme.dart';
+import '../model/workout_plan.dart';
 import 'training_screen.dart';
+import 'workout_labels.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.bloc});
+
+  final OverviewBloc bloc;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: bloc.changes,
+    builder: (context, snapshot) => _buildOverview(context),
+  );
+
+  Widget _buildOverview(BuildContext context) {
+    final summary = bloc.summary;
+    final plan = bloc.selectedPlan;
+    final plans = bloc.plans;
+    final strength = summary.categories[WorkoutCategory.strength] ?? 0;
+    final cardio = summary.categories[WorkoutCategory.cardio] ?? 0;
+    final flexibility = summary.categories[WorkoutCategory.flexibility] ?? 0;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8), // Mesmo fundo do ProfileScreen
+      backgroundColor: AppTheme.background, // Mesmo fundo do ProfileScreen
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -19,54 +38,62 @@ class HomeScreen extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(7.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
-                    const Text(
-                      'TREINO DE HOJE',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const Text('TREINO DE HOJE', style: AppTheme.title),
                     const SizedBox(height: 4),
-                    Text(
-                      'TÍTULO DO PLANO',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade600,
+                    if (plans.length > 1)
+                      DropdownButton<String>(
+                        value: plan?.id,
+                        isExpanded: true,
+                        onChanged: (id) {
+                          if (id != null) bloc.selectPlan(id);
+                        },
+                        items: [
+                          for (final available in plans)
+                            DropdownMenuItem(
+                              value: available.id,
+                              child: Text(
+                                available.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                      )
+                    else
+                      Text(
+                        plan?.name ?? 'Nenhum treino disponível',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppTheme.sectionSpacing),
 
-                
                     GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const TrainingScreen(),
-                          ),
-                        );
-                      },
+                      onTap: plan == null
+                          ? null
+                          : () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => TrainingScreen(
+                                    createBloc: () => bloc.startTraining(plan),
+                                  ),
+                                ),
+                              );
+                            },
                       child: Container(
                         width: 130,
                         height: 130,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF00E600),
+                          color: AppTheme.positive,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.grey.shade300, width: 3),
-                          
+                          border: Border.all(
+                            color: Colors.grey.shade300,
+                            width: 3,
+                          ),
                         ),
                         child: const Center(
                           child: Text(
@@ -80,49 +107,36 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppTheme.sectionSpacing),
 
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Text(
+                      children: [
+                        const Text(
                           'Ofensiva de ',
                           style: TextStyle(fontSize: 16),
                         ),
                         Text(
-                          'quantidade',
+                          '${summary.streak}',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text(
-                          ' dias',
-                          style: TextStyle(fontSize: 16),
-                        ),
+                        const Text(' dias', style: TextStyle(fontSize: 16)),
                       ],
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 2: RESUMO SEMANAL ---
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(7.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
                     const Text(
@@ -135,34 +149,42 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 16),
 
                     // Dias da semana
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _DayCircle(day: 'Dom', isCompleted: false, isCurrent: false),
-                        _DayCircle(day: 'Seg', isCompleted: true, isCurrent: false),
-                        _DayCircle(day: 'Ter', isCompleted: true, isCurrent: false),
-                        _DayCircle(day: 'Qua', isCompleted: true, isCurrent: false),
-                        _DayCircle(day: 'Qui', isCompleted: true, isCurrent: false),
-                        _DayCircle(day: 'Sex', isCompleted: true, isCurrent: false),
-                        _DayCircle(day: 'Sab', isCompleted: false, isCurrent: true),
+                        for (
+                          var index = 0;
+                          index < workoutWeekdayLabels.length;
+                          index++
+                        )
+                          _DayCircle(
+                            day: workoutWeekdayLabels[index],
+                            isCompleted: summary.completedDays.contains(
+                              index == 0 ? DateTime.sunday : index,
+                            ),
+                            isCurrent:
+                                summary.today ==
+                                (index == 0 ? DateTime.sunday : index),
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppTheme.sectionSpacing),
 
                     const Divider(height: 1, color: Color(0xFFEEEEEE)),
                     const SizedBox(height: 16),
 
                     // Estatísticas idênticas às do ProfileScreen
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _HomeStatItem(
                           title: 'QUANTIDADE',
-                          value: 'quantidade treinos',
+                          value: '${summary.weekTotal} treinos',
                         ),
                         _HomeStatItem(
                           title: 'TEMPO',
-                          value: 'quantidade horas',
+                          value:
+                              '${summary.weekDuration.inHours}h ${summary.weekDuration.inMinutes % 60}min',
                         ),
                       ],
                     ),
@@ -170,23 +192,13 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 3: GRÁFICO DE CATEGORIAS ---
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(7.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                decoration: AppTheme.card,
                 child: SizedBox(
                   height: 180,
                   width: double.infinity,
@@ -198,17 +210,17 @@ class HomeScreen extends StatelessWidget {
                         height: 130,
                         child: CustomPaint(
                           painter: DonutChartPainter(
-                            flexibilidade: 2,
-                            cardio: 5,
-                            forca: 4,
+                            flexibilidade: flexibility,
+                            cardio: cardio,
+                            forca: strength,
                           ),
                         ),
                       ),
 
-                      const Positioned(
+                      Positioned(
                         left: 8,
                         child: Text(
-                          'Força(Quant)',
+                          'Força ($strength)',
                           style: TextStyle(
                             color: Colors.deepOrange,
                             fontSize: 14,
@@ -217,10 +229,10 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
 
-                      const Positioned(
+                      Positioned(
                         right: 8,
                         child: Text(
-                          'Flexibilidade(Quant)',
+                          'Flexibilidade ($flexibility)',
                           style: TextStyle(
                             color: Colors.deepPurple,
                             fontSize: 14,
@@ -229,10 +241,10 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
 
-                      const Positioned(
+                      Positioned(
                         bottom: 0,
                         child: Text(
-                          'Cardio(Quant)',
+                          'Cardio ($cardio)',
                           style: TextStyle(
                             color: Colors.blue,
                             fontSize: 14,
@@ -257,10 +269,7 @@ class _HomeStatItem extends StatelessWidget {
   final String title;
   final String value;
 
-  const _HomeStatItem({
-    required this.title,
-    required this.value,
-  });
+  const _HomeStatItem({required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -277,10 +286,7 @@ class _HomeStatItem extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -304,7 +310,7 @@ class _DayCircle extends StatelessWidget {
     Border? border;
 
     if (isCompleted) {
-      fillColor = const Color(0xFF00E600);
+      fillColor = AppTheme.positive;
       border = null;
     } else if (isCurrent) {
       fillColor = Colors.transparent;

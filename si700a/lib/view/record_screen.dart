@@ -1,79 +1,42 @@
 import 'package:flutter/material.dart';
-import '../model/workout.dart';
+
+import '../config/app_theme.dart';
+import '../bloc/history_bloc.dart';
+import '../model/workout_session.dart';
 
 class RecordScreen extends StatefulWidget {
-  const RecordScreen({super.key});
+  const RecordScreen({super.key, required this.bloc});
+
+  final HistoryBloc bloc;
 
   @override
   State<RecordScreen> createState() => _RecordScreenState();
 }
 
 class _RecordScreenState extends State<RecordScreen> {
-  DateTime? _selectedDate;
-
-  // Lista de exemplo
-  final List<Workout> _allHistory = [
-    Workout(
-      date: DateTime(2026, 8, 30),
-      title: 'Descanso',
-      isCompleted: false,
-      isRest: true,
-    ),
-    Workout(
-      date: DateTime(2026, 8, 31),
-      title: 'Força - Inferior',
-      isCompleted: true,
-    ),
-    Workout(
-      date: DateTime(2026, 9, 1),
-      title: 'Força - Superior',
-      isCompleted: true,
-    ),
-    Workout(
-      date: DateTime(2026, 9, 2),
-      title: 'Corrida - 2km',
-      isCompleted: true,
-    ),
-    Workout(
-      date: DateTime(2026, 9, 3),
-      title: 'Cardio - 30min',
-      isCompleted: true,
-    ),
-    Workout(
-      date: DateTime(2026, 9, 4),
-      title: 'Flexibilidade',
-      isCompleted: false,
-    ),
-  ];
-
   // Função para abrir o calendário
   Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
+      initialDate: widget.bloc.date ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Colors.red,
-            ),
+            colorScheme: const ColorScheme.light(primary: AppTheme.accent),
           ),
           child: child!,
         );
       },
     );
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-      });
-    }
+    if (mounted && picked != null) widget.bloc.filter(picked);
   }
 
   // Exibe a mensagem flutuante na tela (SnackBar)
   void _showStatusMessage(String title, bool isCompleted) {
-    ScaffoldMessenger.of(context).clearSnackBars(); // Limpa mensagens anteriores
+    ScaffoldMessenger.of(context)
+        .clearSnackBars(); // Limpa mensagens anteriores
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -82,78 +45,69 @@ class _RecordScreenState extends State<RecordScreen> {
               : 'Treino "$title" desmarcado.',
         ),
         duration: const Duration(seconds: 2),
-        backgroundColor: isCompleted ? Colors.green.shade700 : Colors.black87,
+        backgroundColor: isCompleted
+            ? Colors.green.shade700
+            : AppTheme.primaryAction,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
+    );
+  }
+
+  void _showUpdateError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível atualizar o registro.')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final filteredHistory = _selectedDate == null
-        ? _allHistory
-        : _allHistory.where((item) {
-            return item.date.year == _selectedDate!.year &&
-                item.date.month == _selectedDate!.month &&
-                item.date.day == _selectedDate!.day;
-          }).toList();
+    return StreamBuilder<List<WorkoutSession>>(
+      stream: widget.bloc.changes,
+      initialData: widget.bloc.records,
+      builder: (context, snapshot) => _buildHistory(snapshot.requireData),
+    );
+  }
 
+  Widget _buildHistory(List<WorkoutSession> filteredHistory) {
+    final selectedDate = widget.bloc.date;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
+      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // --- CARD DE CABEÇALHO ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'HISTÓRICO',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        const Text('HISTÓRICO', style: AppTheme.title),
                         IconButton(
                           onPressed: () => _selectDate(context),
                           icon: const Icon(
                             Icons.calendar_month_rounded,
                             size: 28,
-                            color: Colors.black87,
+                            color: AppTheme.primaryAction,
                           ),
                           tooltip: 'Filtrar por data',
                         ),
                       ],
                     ),
-                    if (_selectedDate != null) ...[
+                    if (selectedDate != null) ...[
                       const SizedBox(height: 8),
                       Row(
                         children: [
                           Text(
-                            'Filtro: ${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year}',
+                            'Filtro: ${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}',
                             style: TextStyle(
                               fontSize: 14,
                               color: Colors.grey.shade700,
@@ -162,15 +116,11 @@ class _RecordScreenState extends State<RecordScreen> {
                           ),
                           const SizedBox(width: 8),
                           GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _selectedDate = null;
-                              });
-                            },
+                            onTap: () => widget.bloc.filter(null),
                             child: const Icon(
                               Icons.close,
                               size: 18,
-                              color: Colors.red,
+                              color: AppTheme.accent,
                             ),
                           ),
                         ],
@@ -197,7 +147,7 @@ class _RecordScreenState extends State<RecordScreen> {
                         itemBuilder: (context, index) {
                           final item = filteredHistory[index];
                           final formattedDate =
-                              '${item.date.day.toString().padLeft(2, '0')}/${item.date.month.toString().padLeft(2, '0')}/${item.date.year}';
+                              '${item.startedAt.day.toString().padLeft(2, '0')}/${item.startedAt.month.toString().padLeft(2, '0')}/${item.startedAt.year}';
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12.0),
@@ -205,22 +155,13 @@ class _RecordScreenState extends State<RecordScreen> {
                               horizontal: 16.0,
                               vertical: 12.0,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
+                            decoration: AppTheme.card,
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Dia $formattedDate',
@@ -237,13 +178,15 @@ class _RecordScreenState extends State<RecordScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.grey.shade300,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Text(
                                           item.title,
                                           style: const TextStyle(
                                             fontSize: 15,
-                                            color: Colors.black87,
+                                            color: AppTheme.primaryAction,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -257,21 +200,26 @@ class _RecordScreenState extends State<RecordScreen> {
                                 Transform.scale(
                                   scale: 1.2, // Aumenta levemente o tamanho do checkbox
                                   child: Checkbox(
-                                    value: item.isCompleted,
-                                    activeColor: Colors.black87,
+                                    value: item.completed,
+                                    activeColor: AppTheme.primaryAction,
                                     checkColor: Colors.white,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    onChanged: (bool? newValue) {
-                                      if (newValue != null) {
-                                        setState(() {
-                                          item.isCompleted = newValue;
-                                        });
-                                        _showStatusMessage(
-                                          item.title,
-                                          newValue,
+                                    onChanged: (value) async {
+                                      if (value == null) return;
+                                      try {
+                                        await widget.bloc.setCompleted(
+                                          item.id,
+                                          value,
                                         );
+                                        if (mounted) {
+                                          _showStatusMessage(item.title, value);
+                                        }
+                                      } on Exception catch (_) {
+                                        if (mounted) _showUpdateError();
+                                      } on StateError catch (_) {
+                                        if (mounted) _showUpdateError();
                                       }
                                     },
                                   ),

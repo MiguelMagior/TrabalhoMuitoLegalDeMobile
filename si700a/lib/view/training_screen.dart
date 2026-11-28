@@ -1,62 +1,25 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
+
+import '../bloc/training_bloc.dart';
+
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key});
+  const TrainingScreen({super.key, required this.createBloc});
+
+  final TrainingBloc Function() createBloc;
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
 }
 
 class _TrainingScreenState extends State<TrainingScreen> {
-  // Controlo do Cronómetro
-  Timer? _timer;
-  int _secondsElapsed = 0;
-  bool _isRunning = true;
-
-  // Registo de Horários
-  late DateTime _startTime;
-  DateTime? _endTime;
-
-  // Lista de etapas do treino com Checkbox
-  final List<Map<String, dynamic>> _etapas = [
-    {'nome': 'Corrida de Aquecimento', 'detalhe': '5 min', 'concluido': false},
-    {'nome': 'Agachamento com Barra', 'detalhe': '4x12', 'concluido': false},
-    {'nome': 'Leg Press 45°', 'detalhe': '3x10', 'concluido': false},
-    {'nome': 'Cadeira Extensora', 'detalhe': '4x15', 'concluido': false},
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _startTime = DateTime.now();
-    _startTimer();
-  }
+  late final _bloc = widget.createBloc();
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _bloc.dispose();
     super.dispose();
-  }
-
-  void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() {
-        _secondsElapsed++;
-      });
-    });
-  }
-
-  void _toggleTimer() {
-    setState(() {
-      if (_isRunning) {
-        _timer?.cancel();
-        _isRunning = false;
-      } else {
-        _startTimer();
-        _isRunning = true;
-      }
-    });
   }
 
   String _formatDuration(int totalSeconds) {
@@ -72,15 +35,19 @@ class _TrainingScreenState extends State<TrainingScreen> {
     return '$hour:$minute';
   }
 
-  void _concluirTreino() {
-    _timer?.cancel();
-    _endTime = DateTime.now();
+  Future<void> _concluirTreino() async {
+    final result = await _bloc.finish();
+    if (!mounted || result == TrainingResult.busy) return;
+    if (result == TrainingResult.failed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível registrar o treino.')),
+      );
+      return;
+    }
 
-    // Volta para a ecrã anterior (HomeScreen)
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-
-    // Exibe a mensagem de confirmação (SnackBar) na Home
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: const Row(
           children: [
@@ -96,23 +63,27 @@ class _TrainingScreenState extends State<TrainingScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF00E600),
+        backgroundColor: AppTheme.positive,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: _bloc.changes,
+    builder: (context, snapshot) => _buildTraining(),
+  );
+
+  Widget _buildTraining() {
+    final startTime = _bloc.startedAt;
     final todayFormatted =
-        '${_startTime.day.toString().padLeft(2, '0')}/${_startTime.month.toString().padLeft(2, '0')}/${_startTime.year}';
+        '${startTime.day.toString().padLeft(2, '0')}/${startTime.month.toString().padLeft(2, '0')}/${startTime.year}';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: const Text(
           'Treino em Andamento',
@@ -124,25 +95,15 @@ class _TrainingScreenState extends State<TrainingScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // --- CARD 1: PAINEL DO CRONÓMETRO E HORÁRIOS ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
                     const Text(
@@ -164,22 +125,26 @@ class _TrainingScreenState extends State<TrainingScreen> {
 
                     // Tempo decorrido (Cronómetro)
                     Text(
-                      _formatDuration(_secondsElapsed),
+                      _formatDuration(_bloc.elapsed.inSeconds),
                       style: const TextStyle(
                         fontSize: 38,
                         letterSpacing: 2.0,
-                        color: Colors.black87,
+                        color: AppTheme.primaryAction,
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     // Botão Pausar / Retomar
                     ElevatedButton.icon(
-                      onPressed: _toggleTimer,
-                      icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
-                      label: Text(_isRunning ? 'Pausar' : 'Retomar'),
+                      onPressed: _bloc.toggleTimer,
+                      icon: Icon(
+                        _bloc.isRunning ? Icons.pause : Icons.play_arrow,
+                      ),
+                      label: Text(_bloc.isRunning ? 'Pausar' : 'Retomar'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isRunning ? Colors.deepOrange : const Color(0xFF00E600),
+                        backgroundColor: _bloc.isRunning
+                            ? Colors.deepOrange
+                            : AppTheme.positive,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -195,14 +160,18 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.access_time, size: 18, color: Colors.grey),
+                        const Icon(
+                          Icons.access_time,
+                          size: 18,
+                          color: Colors.grey,
+                        ),
                         const SizedBox(width: 6),
                         Text(
-                          'Hora de Início: ${_formatTime(_startTime)}',
+                          'Hora de Início: ${_formatTime(startTime)}',
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Colors.black87,
+                            color: AppTheme.primaryAction,
                           ),
                         ),
                       ],
@@ -211,23 +180,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 2: ETAPAS DO TREINO COM CHECKBOX ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -243,9 +202,10 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _etapas.length,
+                      itemCount: _bloc.plan.steps.length,
                       itemBuilder: (context, index) {
-                        final etapa = _etapas[index];
+                        final etapa = _bloc.plan.steps[index];
+                        final checked = _bloc.isChecked(index);
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 12.0),
@@ -269,17 +229,17 @@ class _TrainingScreenState extends State<TrainingScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      etapa['nome'],
+                                      etapa.name,
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.bold,
-                                        decoration: etapa['concluido']
+                                        decoration: checked
                                             ? TextDecoration.lineThrough
                                             : null,
                                       ),
                                     ),
                                     Text(
-                                      etapa['detalhe'],
+                                      etapa.detail,
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: Colors.grey.shade600,
@@ -293,17 +253,15 @@ class _TrainingScreenState extends State<TrainingScreen> {
                               Transform.scale(
                                 scale: 1.2,
                                 child: Checkbox(
-                                  value: etapa['concluido'],
-                                  activeColor: Colors.black87,
+                                  value: checked,
+                                  activeColor: AppTheme.primaryAction,
                                   checkColor: Colors.white,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(4),
                                   ),
-                                  onChanged: (bool? value) {
+                                  onChanged: (value) {
                                     if (value != null) {
-                                      setState(() {
-                                        etapa['concluido'] = value;
-                                      });
+                                      _bloc.setStepChecked(index, value);
                                     }
                                   },
                                 ),
@@ -324,9 +282,9 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton(
-                  onPressed: _concluirTreino,
+                  onPressed: _bloc.saving ? null : _concluirTreino,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00E600),
+                    backgroundColor: AppTheme.positive,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -335,11 +293,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                   ),
                   child: const Text(
                     'CONCLUIR',
-                    style: TextStyle(
-                      fontSize: 18,
-
-                      letterSpacing: 1.0,
-                    ),
+                    style: TextStyle(fontSize: 18, letterSpacing: 1.0),
                   ),
                 ),
               ),

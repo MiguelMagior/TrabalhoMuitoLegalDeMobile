@@ -1,8 +1,27 @@
 import 'package:flutter/material.dart';
-import 'navigation_screen.dart';
 
-class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+import '../bloc/auth_bloc.dart';
+import '../config/app_theme.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, required this.bloc});
+
+  final AuthBloc bloc;
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,16 +36,14 @@ class LoginScreen extends StatelessWidget {
               const Text(
                 'LOGIN',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 32),
 
-              const TextField(
+              TextField(
+                controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'E-MAIL',
                   prefixIcon: Icon(Icons.email_outlined),
                   border: OutlineInputBorder(),
@@ -35,9 +52,10 @@ class LoginScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Campo de Senha
-              const TextField(
+              TextField(
+                controller: _password,
                 obscureText: true,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'SENHA',
                   prefixIcon: Icon(Icons.lock_outline),
                   border: OutlineInputBorder(),
@@ -47,18 +65,9 @@ class LoginScreen extends StatelessWidget {
 
               // Botão Entrar
               ElevatedButton(
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MainNavigationScreen(),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
-                ),
+                onPressed: () =>
+                    widget.bloc.signIn(_email.text, _password.text),
+                style: AppTheme.loginButton,
                 child: const Text('ENTRAR', style: TextStyle(fontSize: 16)),
               ),
             ],

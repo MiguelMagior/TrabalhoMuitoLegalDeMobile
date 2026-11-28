@@ -1,30 +1,116 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:si700a/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('passes a saved plan through execution, history and profile', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
+    expect(find.text('LOGIN'), findsOneWidget);
+    await tester.tap(find.text('ENTRAR'));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.tap(find.text('Inserir'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Meu treino');
+    await tester.enterText(find.byType(TextField).at(1), 'Corrida leve');
+    await tester.enterText(find.byType(TextField).at(2), '10 min');
+    await tester.ensureVisible(find.text('Salvar Treino'));
+    await tester.tap(find.text('Salvar Treino'));
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    ScaffoldMessenger.of(tester.element(find.text('Salvar Treino')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    final planSelector = find.byType(DropdownButton<String>);
+    await tester.ensureVisible(planSelector);
+    await tester.tap(planSelector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Novo treino').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(planSelector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Meu treino').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'Corrida leve',
+    );
+    await tester.enterText(find.byType(TextField).at(2), '12 min');
+    await tester.ensureVisible(find.text('Salvar Treino'));
+    await tester.tap(find.text('Salvar Treino'));
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('Salvar Treino')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meu treino'), findsOneWidget);
+    await tester.tap(find.text('INICIAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Corrida leve'), findsOneWidget);
+    expect(find.text('12 min'), findsOneWidget);
+    await tester.tap(find.text('Pausar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retomar'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    await tester.ensureVisible(find.text('CONCLUIR'));
+    await tester.tap(find.text('CONCLUIR'));
+    await tester.pumpAndSettle();
+    expect(find.text('TREINO REGISTRADO!'), findsOneWidget);
+
+    await tester.tap(find.text('Registros'));
+    await tester.pumpAndSettle();
+    final history = find.byType(ListView);
+    await tester.scrollUntilVisible(
+      find.text('Meu treino'),
+      180,
+      scrollable: find.descendant(
+        of: history,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final row = find
+        .ancestor(
+          of: find.text('Meu treino'),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Row &&
+                widget.children.any((child) => child is Transform),
+          ),
+        )
+        .first;
+    final checkbox = find.descendant(of: row, matching: find.byType(Checkbox));
+    expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+    await tester.tap(find.text('Registros'));
+    await tester.pumpAndSettle();
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(checkbox).value, isFalse);
+
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    expect(find.text('4'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sair da Conta'));
+    await tester.tap(find.text('Sair da Conta'));
+    await tester.pumpAndSettle();
+    expect(find.text('LOGIN'), findsOneWidget);
   });
 }

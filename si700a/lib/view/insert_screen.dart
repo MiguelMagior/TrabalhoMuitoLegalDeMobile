@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../bloc/plan_bloc.dart';
+import '../config/app_theme.dart';
+import '../model/workout_plan.dart';
+import 'workout_labels.dart';
+
 class InsertScreen extends StatefulWidget {
-  const InsertScreen({super.key});
+  const InsertScreen({super.key, required this.bloc});
+
+  final PlanBloc bloc;
 
   @override
   State<InsertScreen> createState() => _InsertScreenState();
@@ -9,97 +16,111 @@ class InsertScreen extends StatefulWidget {
 
 class _InsertScreenState extends State<InsertScreen> {
   final _nomeController = TextEditingController();
-  String _categoriaSelecionada = 'Força';
-
-  // Dias da semana: [Dom, Seg, Ter, Qua, Qui, Sex, Sab]
-  final List<String> _diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
-  final List<bool> _diasSelecionados = [false, true, false, false, false, true, false];
-
-  bool _temAlarme = false;
-
-  // Lista dinâmica de etapas (Descrição + Repetições/Tempo)
-  final List<Map<String, TextEditingController>> _etapas = [
-    {
-      'nome': TextEditingController(),
-      'detalhe': TextEditingController(),
-    },
-  ];
+  final List<_StepFields> _etapas = [_StepFields()];
 
   @override
   void dispose() {
     _nomeController.dispose();
-    for (var etapa in _etapas) {
-      etapa['nome']?.dispose();
-      etapa['detalhe']?.dispose();
+    for (final fields in _etapas) {
+      fields.dispose();
     }
     super.dispose();
   }
 
-  void _adicionarEtapa() {
+  void _edit(WorkoutPlan? plan) {
+    widget.bloc.edit(plan);
+    _nomeController.text = plan?.name ?? '';
     setState(() {
-      _etapas.add({
-        'nome': TextEditingController(),
-        'detalhe': TextEditingController(),
-      });
+      for (final fields in _etapas) {
+        fields.dispose();
+      }
+      _etapas
+        ..clear()
+        ..addAll(plan?.steps.map(_StepFields.new) ?? [_StepFields()]);
     });
   }
 
-  void _removerEtapa(int index) {
-    if (_etapas.length > 1) {
-      setState(() {
-        _etapas[index]['nome']?.dispose();
-        _etapas[index]['detalhe']?.dispose();
-        _etapas.removeAt(index);
-      });
-    }
-  }
+  Future<void> _salvarTreino() async {
+    final name = _nomeController.text;
+    final result = await widget.bloc.save(name, [
+      for (final fields in _etapas)
+        WorkoutStep(fields.name.text, fields.detail.text),
+    ]);
+    if (!mounted || result == PlanSaveResult.busy) return;
 
-  void _salvarTreino() {
+    final message = switch (result) {
+      PlanSaveResult.saved => 'Treino "${name.trim()}" cadastrado!',
+      PlanSaveResult.missingName => 'Informe o nome do treino.',
+      PlanSaveResult.missingStepName => 'Informe o nome de cada exercício.',
+      PlanSaveResult.tooManySteps => 'Insira até 12 etapas.',
+      _ => 'Não foi possível salvar o treino.',
+    };
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Treino "${_nomeController.text.isEmpty ? 'Sem Nome' : _nomeController.text}" cadastrado!'),
-        backgroundColor: Colors.green.shade700,
+        content: Text(message),
+        backgroundColor: result == PlanSaveResult.saved
+            ? Colors.green.shade700
+            : null,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<void>(
+    stream: widget.bloc.changes,
+    builder: (context, snapshot) => _buildForm(),
+  );
+
+  Widget _buildForm() {
+    final bloc = widget.bloc;
+    final savedPlans = bloc.editablePlans;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8), // Fundo padrão das outras telas
+      backgroundColor: AppTheme.background, // Fundo padrão das outras telas
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+          padding: AppTheme.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // --- CARD 1: FORMULÁRIO PRINCIPAL ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'CADASTRAR TREINO',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+                    const Text('CADASTRAR TREINO', style: AppTheme.title),
+                    const SizedBox(height: AppTheme.sectionSpacing),
+                    if (savedPlans.isNotEmpty)
+                      DropdownButton<String>(
+                        isExpanded: true,
+                        value: bloc.editingId ?? '',
+                        onChanged: bloc.saving
+                            ? null
+                            : (id) {
+                                _edit(
+                                  savedPlans
+                                      .where((plan) => plan.id == id)
+                                      .firstOrNull,
+                                );
+                              },
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Novo treino'),
+                          ),
+                          for (final plan in savedPlans)
+                            DropdownMenuItem(
+                              value: plan.id,
+                              child: Text(
+                                plan.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 20),
 
                     // Campo NOME
                     Row(
@@ -117,19 +138,7 @@ class _InsertScreenState extends State<InsertScreen> {
                         Expanded(
                           child: TextField(
                             controller: _nomeController,
-                            decoration: InputDecoration(
-                              hintText: 'Ex: Treino A',
-                              filled: true,
-                              fillColor: Colors.grey.shade300,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
+                            decoration: AppTheme.formField('Ex: Treino A'),
                           ),
                         ),
                       ],
@@ -157,21 +166,20 @@ class _InsertScreenState extends State<InsertScreen> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _categoriaSelecionada,
+                              child: DropdownButton<WorkoutCategory>(
+                                value: bloc.category,
                                 isExpanded: true,
-                                items: ['Força', 'Cardio', 'Flexibilidade']
-                                    .map((cat) => DropdownMenuItem(
-                                          value: cat,
-                                          child: Text(cat),
-                                        ))
-                                    .toList(),
+                                items: [
+                                  for (final category in WorkoutCategory.values)
+                                    DropdownMenuItem(
+                                      value: category,
+                                      child: Text(
+                                        workoutCategoryLabel(category),
+                                      ),
+                                    ),
+                                ],
                                 onChanged: (value) {
-                                  if (value != null) {
-                                    setState(() {
-                                      _categoriaSelecionada = value;
-                                    });
-                                  }
+                                  if (value != null) bloc.selectCategory(value);
                                 },
                               ),
                             ),
@@ -194,30 +202,31 @@ class _InsertScreenState extends State<InsertScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: List.generate(7, (index) {
-                        final isSelected = _diasSelecionados[index];
+                        final day = index == 0 ? DateTime.sunday : index;
+                        final isSelected = bloc.weekdays.contains(day);
                         return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _diasSelecionados[index] = !_diasSelecionados[index];
-                            });
-                          },
+                          onTap: () => bloc.toggleDay(day),
                           child: Column(
                             children: [
                               Container(
                                 width: 32,
                                 height: 32,
                                 decoration: BoxDecoration(
-                                  color: isSelected ? const Color(0xFF00E600) : Colors.transparent,
+                                  color: isSelected
+                                      ? AppTheme.positive
+                                      : Colors.transparent,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: isSelected ? Colors.transparent : Colors.grey.shade600,
+                                    color: isSelected
+                                        ? Colors.transparent
+                                        : Colors.grey.shade600,
                                     width: 2.5,
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                _diasSemana[index],
+                                workoutWeekdayLabels[index],
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w500,
@@ -228,7 +237,7 @@ class _InsertScreenState extends State<InsertScreen> {
                         );
                       }),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppTheme.sectionSpacing),
 
                     // ALARME?
                     Row(
@@ -242,13 +251,9 @@ class _InsertScreenState extends State<InsertScreen> {
                         ),
                         const SizedBox(width: 16),
                         Switch(
-                          value: _temAlarme,
-                          activeColor: const Color(0xFF00E600),
-                          onChanged: (value) {
-                            setState(() {
-                              _temAlarme = value;
-                            });
-                          },
+                          value: bloc.alarmEnabled,
+                          activeThumbColor: AppTheme.positive,
+                          onChanged: bloc.setAlarm,
                         ),
                       ],
                     ),
@@ -256,23 +261,13 @@ class _InsertScreenState extends State<InsertScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- CARD 2: ETAPAS DO TREINO ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20.0),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+                padding: AppTheme.cardPadding,
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -291,7 +286,9 @@ class _InsertScreenState extends State<InsertScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _etapas.length,
                       itemBuilder: (context, index) {
+                        final fields = _etapas[index];
                         return Padding(
+                          key: ObjectKey(fields),
                           padding: const EdgeInsets.only(bottom: 12.0),
                           child: Row(
                             children: [
@@ -307,18 +304,12 @@ class _InsertScreenState extends State<InsertScreen> {
                               Expanded(
                                 flex: 3,
                                 child: TextField(
-                                  controller: _etapas[index]['nome'],
-                                  decoration: InputDecoration(
-                                    hintText: 'Exercício',
-                                    filled: true,
-                                    fillColor: Colors.grey.shade300,
-                                    contentPadding: const EdgeInsets.symmetric(
+                                  controller: fields.name,
+                                  decoration: AppTheme.formField(
+                                    'Exercício',
+                                    padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 8,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide.none,
                                     ),
                                   ),
                                 ),
@@ -328,26 +319,25 @@ class _InsertScreenState extends State<InsertScreen> {
                               Expanded(
                                 flex: 1,
                                 child: TextField(
-                                  controller: _etapas[index]['detalhe'],
-                                  decoration: InputDecoration(
-                                    hintText: 'Qtd/Tempo',
-                                    filled: true,
-                                    fillColor: Colors.grey.shade300,
-                                    contentPadding: const EdgeInsets.symmetric(
+                                  controller: fields.detail,
+                                  decoration: AppTheme.formField(
+                                    'Qtd/Tempo',
+                                    padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
                                       vertical: 8,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide.none,
                                     ),
                                   ),
                                 ),
                               ),
                               if (_etapas.length > 1)
                                 IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
-                                  onPressed: () => _removerEtapa(index),
+                                  icon: const Icon(
+                                    Icons.remove_circle_outline,
+                                    color: AppTheme.accent,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _etapas.removeAt(index).dispose(),
+                                  ),
                                 ),
                             ],
                           ),
@@ -360,11 +350,12 @@ class _InsertScreenState extends State<InsertScreen> {
                     // Botão Adicionar Etapa (+)
                     Center(
                       child: IconButton(
-                        onPressed: _adicionarEtapa,
+                        onPressed: () =>
+                            setState(() => _etapas.add(_StepFields())),
                         iconSize: 36,
                         icon: const Icon(
                           Icons.add_circle_outline,
-                          color: Colors.black87,
+                          color: AppTheme.primaryAction,
                         ),
                       ),
                     ),
@@ -372,27 +363,18 @@ class _InsertScreenState extends State<InsertScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- BOTÃO DE CADASTRAR ---
               SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _salvarTreino,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black87,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                  onPressed: bloc.saving ? null : _salvarTreino,
+                  style: AppTheme.saveButton,
                   child: const Text(
                     'Salvar Treino',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -401,5 +383,19 @@ class _InsertScreenState extends State<InsertScreen> {
         ),
       ),
     );
+  }
+}
+
+class _StepFields {
+  _StepFields([WorkoutStep? step])
+    : name = TextEditingController(text: step?.name),
+      detail = TextEditingController(text: step?.detail);
+
+  final TextEditingController name;
+  final TextEditingController detail;
+
+  void dispose() {
+    name.dispose();
+    detail.dispose();
   }
 }
