@@ -21,3 +21,22 @@ Os registros abaixo consolidam decisões estabelecidas pelo responsável. Os det
 | Fonte em memória por acesso de demonstração | As abas compartilham a mesma origem, inclusive após trocas de página. Sair encerra a área e descarta os dados inseridos. A entrada provisória não autentica, identifica ou autoriza contas. |
 | Plano e sessão separados | Salvar plano altera apenas planejamento. Concluir é o ponto de criação da sessão com ID estável, categoria e título históricos. O cronômetro usa `Stopwatch`, pausável, e Timer para atualização visual. |
 | Indicadores provisórios | O resumo usa a semana local de domingo a sábado e sessões concluídas. A ofensiva usa dias consecutivos a partir de hoje ou ontem e ignora descanso. A regra e o fuso continuam sujeitos à conferência da primeira entrega. |
+
+## Decisões da Etapa 03
+
+| Decisão | Contexto e consequência |
+| --- | --- |
+| Sessão orientada por `authStateChanges()` | O gate aguarda o primeiro evento, desmonta todas as rotas privadas quando a sessão muda e cria os BLoCs e dados em memória para a nova identidade. A restauração nativa offline pode preceder a confirmação remota. |
+| E-mail e senha com verificação de endereço facultativa | O escopo acadêmico permite entrar após cadastro. O cliente valida os campos e o Firebase aplica a política de senha. O reset usa confirmação neutra. |
+| Android em projeto Spark único | O applicationId é `com.si700a.si700a`. O FlutterFire CLI gerou as opções do projeto `si700-workout` em `lib/firebase_options.dart`. O Auth Provider usa esse arquivo e o Android aplica o plugin Google Services. Os projetos das demais plataformas estão preservados e o registro nesses alvos fica pendente. |
+| Identidade do Auth e treinos em memória | A composição disponibiliza o UID da sessão. O e-mail real aparece no Perfil. Métricas de exemplo permanecem locais. A autorização dos documentos será aplicada na Etapa 04. |
+
+## Decisões da Etapa 04
+
+| Decisão | Contexto e consequência |
+| --- | --- |
+| Coleções abaixo do UID | `workoutPlans` e `workoutSessions` isolam consultas e escritas. Regras permitem acesso apenas ao titular e recusam documentos fora desse esquema. |
+| Histórico independente do plano | A sessão conserva o ID, o título e a categoria da execução. Alterações e exclusões de planos preservam o histórico. |
+| Duas assinaturas compartilhadas | Uma fonte de planos e uma de sessões evitam leituras redundantes entre telas. O custo inicial acompanha o tamanho do histórico de cada conta. |
+| Dados reais no Perfil | Identidade vem do Auth e o total vem das sessões. Peso e altura ficam indisponíveis até existir perfil de negócio. |
+| Saída aguarda sincronização | A composição suspende novas escritas e aguarda a fila nativa por até quatro segundos. Em caso de espera superior, mantém a sessão e a fila do SDK. |

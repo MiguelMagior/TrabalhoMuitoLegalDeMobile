@@ -4,7 +4,18 @@ import '../model/workout_plan.dart';
 import '../model/workout_profile.dart';
 import '../model/workout_session.dart';
 
+enum WorkoutSync { loading, cached, pending, confirmed, failed }
+
 abstract interface class WorkoutDataProvider {
+  WorkoutSync get planSync;
+  WorkoutSync get sessionSync;
+  bool get hasPendingWrites;
+  Future<void> retryReads();
+  Future<void> prepareLogout();
+  void resumeWrites();
+  void dispose();
+  Future<void> deletePlan(String id);
+  Future<void> deleteSession(String id);
   WorkoutProfile? get profile;
   List<WorkoutPlan> get plans;
   List<WorkoutSession> get sessions;
@@ -40,6 +51,24 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
   final Map<String, WorkoutSession> _sessions;
   final _planChanges = StreamController<List<WorkoutPlan>>.broadcast();
   final _sessionChanges = StreamController<List<WorkoutSession>>.broadcast();
+  @override
+  WorkoutSync get planSync => WorkoutSync.confirmed;
+
+  @override
+  WorkoutSync get sessionSync => WorkoutSync.confirmed;
+
+  @override
+  bool get hasPendingWrites => false;
+
+  @override
+  Future<void> retryReads() async {}
+
+  @override
+  Future<void> prepareLogout() async {}
+
+  @override
+  void resumeWrites() {}
+
   int _nextPlan = 0;
   int _nextSession = 0;
 
@@ -110,6 +139,19 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
     _sessionChanges.add(sessions);
   }
 
+  @override
+  Future<void> deletePlan(String id) async {
+    _plans.remove(id);
+    _planChanges.add(plans);
+  }
+
+  @override
+  Future<void> deleteSession(String id) async {
+    _sessions.remove(id);
+    _sessionChanges.add(sessions);
+  }
+
+  @override
   void dispose() {
     unawaited(_planChanges.close());
     unawaited(_sessionChanges.close());

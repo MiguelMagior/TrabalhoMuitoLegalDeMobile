@@ -18,6 +18,16 @@ abstract final class AppTheme {
     ],
   );
 
+  static const authPadding = EdgeInsets.all(24);
+  static const authTitle = TextStyle(fontSize: 28, fontWeight: FontWeight.bold);
+
+  static InputDecoration authField(String label, IconData icon) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        border: const OutlineInputBorder(),
+      );
+
   static final loginButton = ElevatedButton.styleFrom(
     backgroundColor: accent,
     foregroundColor: Colors.white,

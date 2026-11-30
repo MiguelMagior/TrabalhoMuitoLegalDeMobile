@@ -24,6 +24,13 @@ class OverviewBloc {
   Stream<void> get changes => _changes.stream;
   List<WorkoutPlan> get plans => _provider.plans;
 
+  WorkoutSync get planSync => _provider.planSync;
+  WorkoutSync get sessionSync => _provider.sessionSync;
+  bool get hasPendingWrites => _provider.hasPendingWrites;
+  Future<void> retryReads() => _provider.retryReads();
+  Future<void> prepareLogout() => _provider.prepareLogout();
+  void resumeWrites() => _provider.resumeWrites();
+
   WorkoutProfile? get profile => _provider.profile;
 
   WorkoutPlan? get selectedPlan {
@@ -31,7 +38,7 @@ class OverviewBloc {
     WorkoutPlan? scheduled;
     for (final plan in plans) {
       if (plan.id == _selectedId) return plan;
-      if (plan.weekdays.contains(day)) scheduled = plan;
+      if (scheduled == null && plan.weekdays.contains(day)) scheduled = plan;
     }
     return scheduled ?? plans.firstOrNull ?? _fallback;
   }

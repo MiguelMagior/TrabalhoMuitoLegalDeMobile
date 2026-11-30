@@ -53,6 +53,8 @@ class _InsertScreenState extends State<InsertScreen> {
       PlanSaveResult.missingName => 'Informe o nome do treino.',
       PlanSaveResult.missingStepName => 'Informe o nome de cada exercício.',
       PlanSaveResult.tooManySteps => 'Insira até 12 etapas.',
+      PlanSaveResult.fieldsTooLong =>
+        'Use até 80 caracteres nos nomes e 500 nos detalhes.',
       _ => 'Não foi possível salvar o treino.',
     };
     ScaffoldMessenger.of(context).showSnackBar(
@@ -66,6 +68,39 @@ class _InsertScreenState extends State<InsertScreen> {
     );
   }
 
+  Future<void> _confirmDelete(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir plano?'),
+        content: const Text(
+          'Os registros dos treinos já realizados serão preservados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final saved = await widget.bloc.deletePlan(id);
+    if (!mounted) return;
+    if (saved && widget.bloc.editingId == id) _edit(null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved ? 'Plano excluído.' : 'Não foi possível excluir o plano.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder<void>(
     stream: widget.bloc.changes,
@@ -75,6 +110,8 @@ class _InsertScreenState extends State<InsertScreen> {
   Widget _buildForm() {
     final bloc = widget.bloc;
     final savedPlans = bloc.editablePlans;
+    final editingId = bloc.editingId;
+    final exists = savedPlans.any((plan) => plan.id == editingId);
     return Scaffold(
       backgroundColor: AppTheme.background, // Fundo padrão das outras telas
       body: SafeArea(
@@ -96,7 +133,7 @@ class _InsertScreenState extends State<InsertScreen> {
                     if (savedPlans.isNotEmpty)
                       DropdownButton<String>(
                         isExpanded: true,
-                        value: bloc.editingId ?? '',
+                        value: exists ? editingId : '',
                         onChanged: bloc.saving
                             ? null
                             : (id) {
@@ -120,6 +157,23 @@ class _InsertScreenState extends State<InsertScreen> {
                               ),
                             ),
                         ],
+                      ),
+
+                    if (editingId != null)
+                      TextButton.icon(
+                        onPressed: bloc.saving
+                            ? null
+                            : () {
+                                if (exists) {
+                                  _confirmDelete(editingId);
+                                } else {
+                                  _edit(null);
+                                }
+                              },
+                        icon: Icon(exists ? Icons.delete_outline : Icons.add),
+                        label: Text(
+                          exists ? 'Excluir plano' : 'Novo formulário',
+                        ),
                       ),
 
                     // Campo NOME
@@ -372,9 +426,12 @@ class _InsertScreenState extends State<InsertScreen> {
                 child: ElevatedButton(
                   onPressed: bloc.saving ? null : _salvarTreino,
                   style: AppTheme.saveButton,
-                  child: const Text(
-                    'Salvar Treino',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  child: Text(
+                    bloc.saving ? 'Aguardando confirmação…' : 'Salvar Treino',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),

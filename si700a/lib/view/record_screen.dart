@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../bloc/history_bloc.dart';
 import '../model/workout_session.dart';
+import 'workout_labels.dart';
 
 class RecordScreen extends StatefulWidget {
   const RecordScreen({super.key, required this.bloc});
@@ -57,6 +58,42 @@ class _RecordScreenState extends State<RecordScreen> {
   void _showUpdateError() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Não foi possível atualizar o registro.')),
+    );
+  }
+
+  Future<void> _confirmDelete(WorkoutSession item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir registro?'),
+        content: Text(
+          'O treino “${item.title}” será removido do histórico e dos indicadores.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || widget.bloc.writing(item.id)) return;
+    try {
+      await widget.bloc.deleteSession(item.id);
+    } on Exception {
+      if (mounted) _showDeleteError();
+    } on StateError {
+      if (mounted) _showDeleteError();
+    }
+  }
+
+  void _showDeleteError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível excluir o registro.')),
     );
   }
 
@@ -135,10 +172,15 @@ class _RecordScreenState extends State<RecordScreen> {
               // --- LISTA ROLÁVEL COM CHECKBOX ---
               Expanded(
                 child: filteredHistory.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'Nenhum registo encontrado para esta data.',
-                          style: TextStyle(fontSize: 15, color: Colors.grey),
+                          selectedDate == null
+                              ? 'Nenhum treino registrado.'
+                              : 'Nenhum registro nesta data.',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: Colors.grey,
+                          ),
                         ),
                       )
                     : ListView.builder(
@@ -146,8 +188,9 @@ class _RecordScreenState extends State<RecordScreen> {
                         itemCount: filteredHistory.length,
                         itemBuilder: (context, index) {
                           final item = filteredHistory[index];
+                          final date = item.startedAt.toLocal();
                           final formattedDate =
-                              '${item.startedAt.day.toString().padLeft(2, '0')}/${item.startedAt.month.toString().padLeft(2, '0')}/${item.startedAt.year}';
+                              '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12.0),
@@ -158,6 +201,17 @@ class _RecordScreenState extends State<RecordScreen> {
                             decoration: AppTheme.card,
                             child: Row(
                               children: [
+                                if (!item.isRest) ...[
+                                  Image.asset(
+                                    'assets/workouts/${item.category.name}.png',
+                                    width: 36,
+                                    height: 36,
+                                    semanticLabel: workoutCategoryLabel(
+                                      item.category,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                ],
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -206,23 +260,38 @@ class _RecordScreenState extends State<RecordScreen> {
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    onChanged: (value) async {
-                                      if (value == null) return;
-                                      try {
-                                        await widget.bloc.setCompleted(
-                                          item.id,
-                                          value,
-                                        );
-                                        if (mounted) {
-                                          _showStatusMessage(item.title, value);
-                                        }
-                                      } on Exception catch (_) {
-                                        if (mounted) _showUpdateError();
-                                      } on StateError catch (_) {
-                                        if (mounted) _showUpdateError();
-                                      }
-                                    },
+                                    onChanged: widget.bloc.writing(item.id)
+                                        ? null
+                                        : (value) async {
+                                            if (value == null ||
+                                                widget.bloc.writing(item.id)) {
+                                              return;
+                                            }
+                                            try {
+                                              await widget.bloc.setCompleted(
+                                                item.id,
+                                                value,
+                                              );
+                                              if (mounted) {
+                                                _showStatusMessage(
+                                                  item.title,
+                                                  value,
+                                                );
+                                              }
+                                            } on Exception catch (_) {
+                                              if (mounted) _showUpdateError();
+                                            } on StateError catch (_) {
+                                              if (mounted) _showUpdateError();
+                                            }
+                                          },
                                   ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Excluir registro',
+                                  onPressed: widget.bloc.writing(item.id)
+                                      ? null
+                                      : () => _confirmDelete(item),
+                                  icon: const Icon(Icons.delete_outline),
                                 ),
                               ],
                             ),

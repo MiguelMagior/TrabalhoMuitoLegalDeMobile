@@ -63,7 +63,7 @@ class HomeScreen extends StatelessWidget {
                       )
                     else
                       Text(
-                        plan?.name ?? 'Nenhum treino disponível',
+                        plan?.name ?? 'Nenhum plano. Cadastre um em Inserir.',
                         style: TextStyle(
                           fontSize: 16,
                           color: Colors.grey.shade600,
@@ -88,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                         width: 130,
                         height: 130,
                         decoration: BoxDecoration(
-                          color: AppTheme.positive,
+                          color: plan == null ? Colors.grey : AppTheme.positive,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Colors.grey.shade300,

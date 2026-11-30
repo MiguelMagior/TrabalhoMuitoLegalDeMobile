@@ -4,6 +4,7 @@ import '../bloc/history_bloc.dart';
 import '../bloc/overview_bloc.dart';
 import '../bloc/plan_bloc.dart';
 import '../config/app_theme.dart';
+import '../provider/workout_data_provider.dart' show WorkoutSync;
 import 'home_screen.dart';
 import 'insert_screen.dart';
 import 'record_screen.dart';
@@ -21,7 +22,7 @@ class MainNavigationScreen extends StatefulWidget {
   final HistoryBloc history;
   final PlanBloc plans;
   final OverviewBloc overview;
-  final Future<void> Function() onSignOut;
+  final Future<void> Function()? onSignOut;
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
@@ -30,16 +31,64 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
+  Widget _syncNotice() {
+    final states = {widget.overview.planSync, widget.overview.sessionSync};
+    final String message;
+    if (states.contains(WorkoutSync.failed)) {
+      message = 'Não foi possível carregar todos os dados.';
+    } else if (widget.overview.hasPendingWrites) {
+      message = 'Alterações aguardando sincronização.';
+    } else if (states.contains(WorkoutSync.loading)) {
+      message = 'Carregando dados de treino…';
+    } else if (states.contains(WorkoutSync.cached)) {
+      message = 'Dados do cache. Confirmação do servidor pendente.';
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            if (states.contains(WorkoutSync.loading))
+              const LinearProgressIndicator(),
+            if (states.contains(WorkoutSync.failed))
+              TextButton(
+                onPressed: widget.overview.retryReads,
+                child: const Text('Tentar novamente'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
+      body: Column(
         children: [
-          HomeScreen(bloc: widget.overview),
-          InsertScreen(bloc: widget.plans),
-          RecordScreen(bloc: widget.history),
-          ProfileScreen(bloc: widget.overview, onSignOut: widget.onSignOut),
+          StreamBuilder<void>(
+            stream: widget.overview.changes,
+            builder: (context, _) => _syncNotice(),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _currentIndex,
+              children: [
+                HomeScreen(bloc: widget.overview),
+                InsertScreen(bloc: widget.plans),
+                RecordScreen(bloc: widget.history),
+                ProfileScreen(
+                  bloc: widget.overview,
+                  onSignOut: widget.onSignOut,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
 
