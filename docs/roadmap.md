@@ -1,6 +1,6 @@
 # Roadmap SI700
 
-As Etapas 01 e 02 foram aprovadas. O Android está vinculado ao projeto Spark `si700-workout`. A Etapa 03 aguarda validação do fluxo de autenticação em Android. O banco remoto da Etapa 04 foi provisionado e validado com usuários comuns. A execução pelo APK continua pendente. A Etapa 05 depende de autorização. Android é a plataforma de referência inicial. Prioridade alta identifica itens que destravam etapas seguintes ou cumprem exigências acadêmicas. Offline é um compromisso arquitetural complementar.
+As Etapas 01 e 02 foram aprovadas. O Android está vinculado ao projeto Spark `si700-workout`. A Etapa 03 aguarda validação do fluxo de autenticação em Android. O banco remoto da Etapa 04 foi provisionado e validado com usuários comuns. A execução pelo APK continua pendente. A Etapa 05 está autorizada e suas verificações Android seguem pendentes. A Etapa 06 depende de autorização. Android é a plataforma de referência inicial. Prioridade alta identifica itens que destravam etapas seguintes ou cumprem exigências acadêmicas. Offline é um compromisso arquitetural complementar.
 
 | Etapa | Prioridade e dependência | Trabalho previsto e conclusão verificável |
 | --- | --- | --- |

@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../bloc/history_bloc.dart';
 import '../model/workout_session.dart';
 import 'workout_labels.dart';
+import '../provider/workout_data_provider.dart' show WorkoutSync;
 
 class RecordScreen extends StatefulWidget {
   const RecordScreen({super.key, required this.bloc});
@@ -174,9 +175,11 @@ class _RecordScreenState extends State<RecordScreen> {
                 child: filteredHistory.isEmpty
                     ? Center(
                         child: Text(
-                          selectedDate == null
-                              ? 'Nenhum treino registrado.'
-                              : 'Nenhum registro nesta data.',
+                          widget.bloc.sync == WorkoutSync.confirmed
+                              ? (selectedDate == null
+                                    ? 'Nenhum treino registrado.'
+                                    : 'Nenhum registro nesta data.')
+                              : 'Nenhum registro disponível nos dados locais.',
                           style: const TextStyle(
                             fontSize: 15,
                             color: Colors.grey,
@@ -268,11 +271,10 @@ class _RecordScreenState extends State<RecordScreen> {
                                               return;
                                             }
                                             try {
-                                              await widget.bloc.setCompleted(
-                                                item.id,
-                                                value,
-                                              );
-                                              if (mounted) {
+                                              final confirmed = await widget
+                                                  .bloc
+                                                  .setCompleted(item.id, value);
+                                              if (mounted && confirmed) {
                                                 _showStatusMessage(
                                                   item.title,
                                                   value,

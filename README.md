@@ -78,6 +78,10 @@ O Android está configurado para **SI700 Workout** (`si700-workout`), no Spark, 
 
 A configuração remota de e-mail e senha foi conferida. Consulte o [registro de validação](docs/project-status.md#validação-da-etapa-03) e o [roteiro manual para Android](docs/project-status.md#roteiro-de-validação-manual-em-android). A integração de treinos usa o banco Firestore padrão de `si700-workout`, edição Standard em São Paulo. As regras estão publicadas e a validação remota com usuários comuns passou. A execução dos fluxos pelo APK segue pendente. Consulte a [configuração da Etapa 04](docs/project-status.md#validação-da-etapa-04), a [modelagem](docs/firestore-design.md) e o [roteiro de demonstração no Console](docs/project-status.md#demonstração-no-firebase-console).
 
+## Uso offline
+
+No Android, o Firestore usa o cache persistente nativo. Uma sessão do Auth já estabelecida pode abrir os dados locais e continuar usando planos e registros. O app libera o fluxo quando confirma que a alteração apareceu no snapshot local e exibe pendência até a sincronização. Se houver alterações na fila, uma tentativa de sair pode terminar após quatro segundos com a conta ainda conectada. [Política offline](docs/architecture.md#offline-transições-de-conta-e-confirmação) · [Roteiro de validação Android](docs/android-validation.md)
+
 ## Branches
 
 O fluxo de contribuição proposto segue esta organização.

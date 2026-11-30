@@ -7,6 +7,8 @@ import 'package:si700a/model/auth_user.dart';
 import 'package:si700a/provider/auth_data_provider.dart';
 
 import 'package:si700a/model/workout_profile.dart';
+import 'package:si700a/model/workout_plan.dart';
+import 'package:si700a/model/workout_session.dart';
 import 'package:si700a/provider/workout_data_provider.dart';
 import 'package:si700a/provider/workout_examples.dart';
 
@@ -35,6 +37,71 @@ class _TrackingProvider extends InMemoryWorkoutDataProvider {
   @override
   void dispose() {
     disposed = true;
+    super.dispose();
+  }
+}
+
+class _OfflineProvider extends InMemoryWorkoutDataProvider {
+  _OfflineProvider({super.plans});
+
+  WorkoutSync _sync = WorkoutSync.cached;
+  bool _pending = false;
+  bool _rejected = false;
+  int sessionSaves = 0;
+  final _notifications = StreamController<List<WorkoutPlan>>.broadcast();
+
+  @override
+  Stream<List<WorkoutPlan>> get planChanges => Stream.multi((listener) {
+    final plans = super.planChanges.listen(listener.add);
+    final changes = _notifications.stream.listen(listener.add);
+    listener.onCancel = () async {
+      await plans.cancel();
+      await changes.cancel();
+    };
+  }, isBroadcast: true);
+
+  @override
+  WorkoutSync get planSync => _sync;
+  @override
+  WorkoutSync get sessionSync => _sync;
+  @override
+  bool get hasPendingWrites => _pending;
+  @override
+  bool get writeRejected => _rejected;
+
+  void _notify() => _notifications.add(plans);
+
+  @override
+  Future<bool> saveSession(WorkoutSession session) async {
+    sessionSaves++;
+    _pending = true;
+    await super.saveSession(session);
+    _notify();
+    return false;
+  }
+
+  @override
+  Future<void> prepareLogout() async {
+    if (_pending) throw TimeoutException('Pendência simulada');
+  }
+
+  Future<void> rejectSession() async {
+    await deleteSession(sessions.single.id);
+    _pending = false;
+    _rejected = true;
+    _sync = WorkoutSync.confirmed;
+    _notify();
+  }
+
+  @override
+  void dismissWriteRejection() {
+    _rejected = false;
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_notifications.close());
     super.dispose();
   }
 }
@@ -239,6 +306,93 @@ void main() {
     expect(find.text('LOGIN'), findsOneWidget);
     expect(workouts.disposed, isTrue);
   });
+
+  testWidgets('cache vazio tem mensagem diferente de vazio confirmado', (
+    tester,
+  ) async {
+    final auth = FakeAuthDataProvider(
+      currentUser: const AuthUser(uid: 'a', email: 'a@example.com'),
+    );
+    final workouts = _OfflineProvider();
+    addTearDown(auth.close);
+    await tester.pumpWidget(
+      MyApp(
+        initializeAuth: () async => auth,
+        createWorkoutProvider: (_) => workouts,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Dados do cache. Confirmação do servidor pendente.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Nenhum plano disponível nos dados locais.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Registros'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Nenhum registro disponível nos dados locais.'),
+      findsOneWidget,
+    );
+    workouts._sync = WorkoutSync.confirmed;
+    workouts._notify();
+    // A mudança do snapshot de sessões também atualiza o estado vazio.
+    await workouts.deleteSession('inexistente');
+    await tester.pumpAndSettle();
+    expect(find.text('Dados confirmados pelo servidor.'), findsOneWidget);
+    expect(find.text('Nenhum treino registrado.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'treino pendente libera a rota, bloqueia logout e reverte o indicador',
+    (tester) async {
+      final auth = FakeAuthDataProvider(
+        currentUser: const AuthUser(uid: 'a', email: 'a@example.com'),
+      );
+      final workouts = _OfflineProvider(plans: [examplePlan]);
+      addTearDown(auth.close);
+      await tester.pumpWidget(
+        MyApp(
+          initializeAuth: () async => auth,
+          createWorkoutProvider: (_) => workouts,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('INICIAR'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('CONCLUIR'));
+      await tester.tap(find.text('CONCLUIR'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONCLUIR'), findsNothing);
+      expect(find.text('TREINO REGISTRADO!'), findsNothing);
+      expect(workouts.sessionSaves, 1);
+      expect(find.text('Alterações aguardando sincronização.'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.text('Início'))).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Perfil'));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sair da Conta'));
+      await tester.tap(find.text('Sair da Conta'));
+      await tester.pumpAndSettle();
+      expect(auth.currentUser?.uid, 'a');
+      expect(find.textContaining('alterações foram mantidas'), findsOneWidget);
+      expect(workouts.sessions, hasLength(1));
+
+      await workouts.rejectSession();
+      await tester.pumpAndSettle();
+      expect(find.text('0'), findsOneWidget);
+      expect(
+        find.textContaining('alteração pendente foi recusada'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dispensar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dados confirmados pelo servidor.'), findsOneWidget);
+    },
+  );
 
   testWidgets('recovers from initialization failure and exposes public forms', (
     tester,

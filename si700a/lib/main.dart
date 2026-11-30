@@ -207,7 +207,7 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
     } on Exception {
       if (mounted) {
         _showLogoutError(
-          'A saída aguarda a sincronização. Confira a conexão e tente de novo.',
+          'A conta continua conectada e as alterações foram mantidas. Aguarde a sincronização e tente sair novamente.',
         );
       }
     } finally {

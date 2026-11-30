@@ -34,7 +34,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget _syncNotice() {
     final states = {widget.overview.planSync, widget.overview.sessionSync};
     final String message;
-    if (states.contains(WorkoutSync.failed)) {
+    if (widget.overview.writeRejected) {
+      message =
+          'Uma alteração pendente foi recusada. Confira os dados atualizados.';
+    } else if (states.contains(WorkoutSync.failed)) {
       message = 'Não foi possível carregar todos os dados.';
     } else if (widget.overview.hasPendingWrites) {
       message = 'Alterações aguardando sincronização.';
@@ -43,7 +46,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     } else if (states.contains(WorkoutSync.cached)) {
       message = 'Dados do cache. Confirmação do servidor pendente.';
     } else {
-      return const SizedBox.shrink();
+      message = 'Dados confirmados pelo servidor.';
     }
 
     return SafeArea(
@@ -55,6 +58,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             Text(message, textAlign: TextAlign.center),
             if (states.contains(WorkoutSync.loading))
               const LinearProgressIndicator(),
+            if (widget.overview.writeRejected)
+              TextButton(
+                onPressed: widget.overview.dismissWriteRejection,
+                child: const Text('Dispensar'),
+              ),
             if (states.contains(WorkoutSync.failed))
               TextButton(
                 onPressed: widget.overview.retryReads,

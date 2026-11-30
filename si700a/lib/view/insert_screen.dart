@@ -49,6 +49,8 @@ class _InsertScreenState extends State<InsertScreen> {
     if (!mounted || result == PlanSaveResult.busy) return;
 
     final message = switch (result) {
+      PlanSaveResult.pending =>
+        'Plano salvo no dispositivo. Sincronização pendente.',
       PlanSaveResult.saved => 'Treino "${name.trim()}" cadastrado!',
       PlanSaveResult.missingName => 'Informe o nome do treino.',
       PlanSaveResult.missingStepName => 'Informe o nome de cada exercício.',
@@ -95,7 +97,7 @@ class _InsertScreenState extends State<InsertScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          saved ? 'Plano excluído.' : 'Não foi possível excluir o plano.',
+          saved ? 'Exclusão solicitada.' : 'Não foi possível excluir o plano.',
         ),
       ),
     );

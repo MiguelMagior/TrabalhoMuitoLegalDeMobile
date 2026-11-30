@@ -150,3 +150,21 @@ NODE_PATH=/tmp/si700-rules/node_modules firebase emulators:exec --only firestore
 3. Reabra o app e confira o plano e o histórico. Edite e exclua o plano. Mostre que a sessão conserva o título, a categoria e a referência originais no Console.
 4. Filtre o histórico pelo dia e mostre a imagem de categoria. Altere a conclusão e confira o documento e o total do Perfil. Use a confirmação de exclusão para remover a sessão de teste.
 5. Entre com a segunda conta. Mostre que as listas correspondem ao UID dela. Na apresentação, explique que o Console é uma visão administrativa e que o aplicativo é restringido pelas regras. Use somente documentos e contas de teste para as operações de demonstração.
+
+## Validação da Etapa 05
+
+A revisão encontrou cache persistente por padrão no Android, listeners únicos por coleção e UID, leitura dos metadados nativos, indicadores reativos, acompanhamento de escritas e espera de até quatro segundos na saída. As telas de edição e treino ainda ficavam esperando o Future remoto mesmo depois da atualização local.
+
+A Etapa 05 libera essas interações ao observar a alteração no listener do SDK e mantém o Future para acompanhar a resposta remota. A interface diferencia cache vazio de resultado confirmado, comunica alterações pendentes e exibe uma rejeição observada após a aceitação local. Na saída interrompida por pendência, o app explica que a conta permanece aberta e que as alterações foram mantidas. A fila e o cache permanecem nativos do Firestore. A [arquitetura](architecture.md#offline-transições-de-conta-e-confirmação) registra os limites após reinício, a política de isolamento e o comportamento de conflitos.
+
+| Verificação | Resultado |
+| --- | --- |
+| `flutter pub get --enforce-lockfile` | Sucesso, com lockfile preservado. |
+| `flutter analyze --no-pub` | Sem diagnósticos. |
+| `flutter test --no-pub` | 20 passaram, incluindo os 18 existentes. Os dois novos testes com fakes cobrem cache vazio versus confirmado, conclusão pendente, bloqueio de logout e reversão reativa após rejeição. Os existentes cobrem troca de conta, descarte do Provider e histórico após excluir plano. |
+| Emulator Suite Firestore 1.22.0 | Três cenários de segurança passaram, além do teste agregador. Regras e índices permanecem iguais aos da Etapa 04. |
+| `flutter build apk --debug --no-pub` | Sucesso. APK em `si700a/build/app/outputs/flutter-apk/app-debug.apk`. |
+| Android | O ADB listou zero dispositivos. O ambiente continua sem `/dev/kvm`, e o AVD que apresentou falha de segmentação na Etapa 03 não foi reiniciado. |
+| Serviço remoto | A validação remota das regras e CRUD pertence à Etapa 04. A Etapa 05 verificou o comportamento de interface com fakes e repetiu a suíte de segurança no emulador. |
+
+A persistência em disco, a restauração da sessão sem rede, a entrega de e-mail pelo fluxo do app, a reconexão e a troca real de contas ainda precisam ser verificadas no APK. O [roteiro integrado das Etapas 03 a 05](android-validation.md) especifica passos, resultados esperados e evidências.
