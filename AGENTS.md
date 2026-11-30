@@ -4,7 +4,7 @@ Projeto acadêmico da Faculdade de Tecnologia da UNICAMP. Evolua o aplicativo Fl
 
 ## Escopo vigente
 
-A Etapa 02 foi autorizada após aprovação da Etapa 01. A Etapa 03 e a configuração de recursos externos aguardam autorização. Android é a primeira plataforma de referência. O `enunciado_2.pdf` foi lido integralmente. Registre a disponibilidade do vídeo da primeira entrega e confira as promessas quando houver acesso.
+As Etapas 01 e 02 foram aprovadas. A Etapa 03 está autorizada. O app Android está registrado no projeto Firebase Spark `si700-workout`. Use esse projeto para as verificações de Auth da Etapa 03. O Firestore padrão da Etapa 04 está no projeto Spark `si700-workout`, região `southamerica-east1`, edição Standard e modo Native. O serviço remoto foi validado com usuários comuns. A validação pelo APK das Etapas 03 e 04 segue pendente. A Etapa 05 está autorizada. A comprovação dos fluxos pelo APK exige dispositivo Android. A Etapa 06 aguarda autorização. Android é a primeira plataforma de referência. O `enunciado_2.pdf` foi lido integralmente. Registre a disponibilidade do vídeo da primeira entrega e confira as promessas quando houver acesso.
 
 ## Decisões estabelecidas
 
@@ -20,7 +20,7 @@ A Etapa 02 foi autorizada após aprovação da Etapa 01. A Etapa 03 e a configur
 - Não substitua Firebase Authentication por autenticação proprietária nem Cloud Firestore por outro banco. Não implemente backend, API REST, sincronização própria ou banco local paralelo e não provisione máquinas virtuais.
 - Não use regras permissivas nem dependa apenas de validações do cliente. Não armazene senhas, hashes ou tokens no Firestore. Não versione credenciais administrativas, chaves privadas ou material de assinatura. Identifique a configuração pública do SDK separadamente.
 - Não habilite faturamento ou serviços pagos sem autorização. Não faça commits ou pushes sem autorização. Preserve alterações locais e evite operações destrutivas.
-- Não declare testes executados sem evidência. O Flutter 3.47.9 e Dart 3.13.7 foram verificados com o SDK em uma cópia gravável. Em `si700a/`, use `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` e `flutter build apk --debug --no-pub`. O executor de testes precisa de socket local. Preserve o lockfile e consulte o [registro dos comandos e resultados](docs/project-status.md#validação-da-etapa-02).
+- Não declare testes executados sem evidência. O Flutter 3.47.9 e Dart 3.13.7 foram verificados com o SDK em uma cópia gravável. Em `si700a/`, use `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` e `flutter build apk --debug --no-pub`. O executor de testes precisa de socket local. Preserve o lockfile e consulte o [registro dos comandos e resultados](docs/project-status.md#validação-da-etapa-03).
 
 ## Desenvolvimento e conclusão
 

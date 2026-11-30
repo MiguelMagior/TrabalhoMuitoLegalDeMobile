@@ -12,7 +12,11 @@ class HistoryBloc {
   final _changes = StreamController<List<WorkoutSession>>.broadcast();
   late final StreamSubscription<List<WorkoutSession>> _subscription;
   DateTime? _date;
+  final _writing = <String>{};
 
+  bool writing(String id) => _writing.contains(id);
+
+  WorkoutSync get sync => _provider.sessionSync;
   DateTime? get date => _date;
   Stream<List<WorkoutSession>> get changes => _changes.stream;
 
@@ -34,10 +38,26 @@ class HistoryBloc {
     _publish();
   }
 
-  void _publish() => _changes.add(records);
+  void _publish() {
+    if (!_changes.isClosed) _changes.add(records);
+  }
 
-  Future<void> setCompleted(String id, bool value) =>
-      _provider.setCompleted(id, value);
+  Future<bool> setCompleted(String id, bool value) =>
+      _write(id, () => _provider.setCompleted(id, value));
+
+  Future<bool> deleteSession(String id) =>
+      _write(id, () => _provider.deleteSession(id));
+
+  Future<bool> _write(String id, Future<bool> Function() operation) async {
+    if (!_writing.add(id)) return false;
+    _publish();
+    try {
+      return await operation();
+    } finally {
+      _writing.remove(id);
+      _publish();
+    }
+  }
 
   void dispose() {
     unawaited(_subscription.cancel());

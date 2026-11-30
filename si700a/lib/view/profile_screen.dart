@@ -8,7 +8,7 @@ class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.bloc, required this.onSignOut});
 
   final OverviewBloc bloc;
-  final Future<void> Function() onSignOut;
+  final Future<void> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +60,10 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    const Text('Nome do Usuário', style: AppTheme.title),
+                    Text(
+                      profile?.name ?? 'Nome do Usuário',
+                      style: AppTheme.title,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       profile?.email ?? '',
@@ -165,6 +168,15 @@ class ProfileScreen extends StatelessWidget {
                           color: AppTheme.accent,
                         ),
                       ),
+                      trailing: onSignOut == null
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Encerrando sessão',
+                              ),
+                            )
+                          : null,
                       onTap: onSignOut,
                     ),
                   ],

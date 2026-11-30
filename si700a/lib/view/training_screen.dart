@@ -47,23 +47,31 @@ class _TrainingScreenState extends State<TrainingScreen> {
 
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
+    final confirmed = result == TrainingResult.saved;
     messenger.showSnackBar(
       SnackBar(
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.white),
-            SizedBox(width: 12),
-            Text(
-              'TREINO REGISTRADO!',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+            Icon(
+              confirmed ? Icons.check_circle : Icons.schedule,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                confirmed
+                    ? 'TREINO REGISTRADO!'
+                    : 'Treino salvo no dispositivo. Sincronização pendente.',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
         ),
-        backgroundColor: AppTheme.positive,
+        backgroundColor: confirmed ? AppTheme.positive : AppTheme.primaryAction,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -291,9 +299,9 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     ),
                     elevation: 2,
                   ),
-                  child: const Text(
-                    'CONCLUIR',
-                    style: TextStyle(fontSize: 18, letterSpacing: 1.0),
+                  child: Text(
+                    _bloc.saving ? 'AGUARDANDO CONFIRMAÇÃO…' : 'CONCLUIR',
+                    style: const TextStyle(fontSize: 18, letterSpacing: 1.0),
                   ),
                 ),
               ),
