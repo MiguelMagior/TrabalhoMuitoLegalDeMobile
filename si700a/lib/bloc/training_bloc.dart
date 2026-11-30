@@ -4,7 +4,7 @@ import '../model/workout_plan.dart';
 import '../model/workout_session.dart';
 import '../provider/workout_data_provider.dart';
 
-enum TrainingResult { saved, failed, busy }
+enum TrainingResult { saved, pending, failed, busy }
 
 class TrainingBloc {
   TrainingBloc(
@@ -76,9 +76,9 @@ class TrainingBloc {
     _saving = true;
     _publish();
     try {
-      await _provider.saveSession(_session!);
+      final confirmed = await _provider.saveSession(_session!);
       _saved = true;
-      return TrainingResult.saved;
+      return confirmed ? TrainingResult.saved : TrainingResult.pending;
     } on Exception {
       return TrainingResult.failed;
     } on StateError {

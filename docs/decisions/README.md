@@ -40,3 +40,12 @@ Os registros abaixo consolidam decisões estabelecidas pelo responsável. Os det
 | Duas assinaturas compartilhadas | Uma fonte de planos e uma de sessões evitam leituras redundantes entre telas. O custo inicial acompanha o tamanho do histórico de cada conta. |
 | Dados reais no Perfil | Identidade vem do Auth e o total vem das sessões. Peso e altura ficam indisponíveis até existir perfil de negócio. |
 | Saída aguarda sincronização | A composição suspende novas escritas e aguarda a fila nativa por até quatro segundos. Em caso de espera superior, mantém a sessão e a fila do SDK. |
+
+
+## Decisões da Etapa 05
+
+| Decisão | Contexto e consequência |
+| --- | --- |
+| Aceitação local e confirmação remota | O listener pode liberar o fluxo com sincronização pendente. O SDK continua responsável pela fila, confirmação e reconciliação. |
+| Preservar a fila na saída | A espera continua limitada a quatro segundos. Após o prazo, a conta e as alterações permanecem no dispositivo. |
+| Cache persistente por instalação | A interface é isolada por UID e ciclo de vida da sessão. Arquivos locais e mutações retomadas permanecem sob controle do SDK. |

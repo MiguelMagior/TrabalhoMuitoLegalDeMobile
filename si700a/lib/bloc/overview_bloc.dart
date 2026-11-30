@@ -27,6 +27,8 @@ class OverviewBloc {
   WorkoutSync get planSync => _provider.planSync;
   WorkoutSync get sessionSync => _provider.sessionSync;
   bool get hasPendingWrites => _provider.hasPendingWrites;
+  bool get writeRejected => _provider.writeRejected;
+  void dismissWriteRejection() => _provider.dismissWriteRejection();
   Future<void> retryReads() => _provider.retryReads();
   Future<void> prepareLogout() => _provider.prepareLogout();
   void resumeWrites() => _provider.resumeWrites();

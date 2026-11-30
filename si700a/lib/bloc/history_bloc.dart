@@ -16,6 +16,7 @@ class HistoryBloc {
 
   bool writing(String id) => _writing.contains(id);
 
+  WorkoutSync get sync => _provider.sessionSync;
   DateTime? get date => _date;
   Stream<List<WorkoutSession>> get changes => _changes.stream;
 
@@ -41,17 +42,17 @@ class HistoryBloc {
     if (!_changes.isClosed) _changes.add(records);
   }
 
-  Future<void> setCompleted(String id, bool value) =>
+  Future<bool> setCompleted(String id, bool value) =>
       _write(id, () => _provider.setCompleted(id, value));
 
-  Future<void> deleteSession(String id) =>
+  Future<bool> deleteSession(String id) =>
       _write(id, () => _provider.deleteSession(id));
 
-  Future<void> _write(String id, Future<void> Function() operation) async {
-    if (!_writing.add(id)) return;
+  Future<bool> _write(String id, Future<bool> Function() operation) async {
+    if (!_writing.add(id)) return false;
     _publish();
     try {
-      await operation();
+      return await operation();
     } finally {
       _writing.remove(id);
       _publish();

@@ -7,6 +7,7 @@ import '../config/app_theme.dart';
 import '../model/workout_plan.dart';
 import 'training_screen.dart';
 import 'workout_labels.dart';
+import '../provider/workout_data_provider.dart' show WorkoutSync;
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.bloc});
@@ -63,7 +64,10 @@ class HomeScreen extends StatelessWidget {
                       )
                     else
                       Text(
-                        plan?.name ?? 'Nenhum plano. Cadastre um em Inserir.',
+                        plan?.name ??
+                            (bloc.planSync == WorkoutSync.confirmed
+                                ? 'Nenhum plano. Cadastre um em Inserir.'
+                                : 'Nenhum plano disponível nos dados locais.'),
                         style: TextStyle(
                           fontSize: 16,
                           color: Colors.grey.shade600,

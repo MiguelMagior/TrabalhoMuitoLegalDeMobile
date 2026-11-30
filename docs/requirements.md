@@ -25,4 +25,4 @@ Fonte [enunciado_2.pdf](../enunciado_2.pdf), três páginas lidas integralmente.
 
 Os fluxos funcionais identificados são planejamento por categoria, dias e etapas, execução com cronômetro e checklist, histórico filtrado por data, resumo e perfil. Alarme, metas, lembretes e conquistas aparecem na interface sem operação correspondente. A regra de negócio e a obrigação de entregá-los dependem da primeira entrega. A proposta mais recente está no [roadmap](roadmap.md).
 
-Persistência offline e sincronização nativas são complementos arquiteturais estabelecidos para o projeto. Checklists offline, troca de identidade e sincronização têm seus próprios critérios na [arquitetura](architecture.md#offline-transições-de-conta-e-confirmação).
+**Persistência offline e sincronização (complementar)** · Implementadas com recursos nativos do Firestore. Os testes com fakes verificam a distinção entre cache, pendência, confirmação e reversão e o bloqueio da saída. A comprovação de persistência em disco, reconexão, autenticação e isolamento pelo APK segue pendente. [Política offline](architecture.md#offline-transições-de-conta-e-confirmação) · [Roteiro Android](android-validation.md)

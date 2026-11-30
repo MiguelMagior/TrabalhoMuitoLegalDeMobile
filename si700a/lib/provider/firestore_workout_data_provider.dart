@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -35,6 +36,15 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   );
   final _writes = <Future<void>>{};
   bool _closing = false;
+  @override
+  bool writeRejected = false;
+
+  @override
+  void dismissWriteRejection() {
+    writeRejected = false;
+    _plans.publish();
+  }
+
   bool _disposed = false;
 
   @override
@@ -65,7 +75,7 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   }
 
   @override
-  Future<WorkoutPlan> savePlan({
+  Future<({WorkoutPlan plan, bool confirmed})> savePlan({
     String? id,
     required String name,
     required WorkoutCategory category,
@@ -88,65 +98,104 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
       'alarmEnabled': alarmEnabled,
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    if (id == null) {
-      await _write(
-        () => doc.set({...data, 'createdAt': FieldValue.serverTimestamp()}),
-      );
-    } else {
-      // update() preserves the creation timestamp and cannot recreate a deleted plan.
-      await _write(() => doc.update(data));
-    }
-    return plan;
+    final planValue = jsonEncode(plan.toMap());
+    final confirmed = await _write(
+      _plans,
+      () => id == null
+          ? doc.set({...data, 'createdAt': FieldValue.serverTimestamp()})
+          : doc.update(data),
+      (plans) => plans.any(
+        (entry) => entry.id == doc.id && jsonEncode(entry.toMap()) == planValue,
+      ),
+    );
+    return (plan: plan, confirmed: confirmed);
   }
 
   @override
   String newSessionId() => _sessionDocs.doc().id;
 
   @override
-  Future<void> saveSession(WorkoutSession session) async {
+  Future<bool> saveSession(WorkoutSession session) => _write(
+    _sessions,
+    () => _sessionDocs.doc(session.id).set({
+      ...FirestoreWorkoutCodec.writeSession(session),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }),
+    (sessions) => sessions.any((entry) => entry.id == session.id),
+  );
+
+  @override
+  Future<bool> setCompleted(String id, bool completed) => _write(
+    _sessions,
+    () => _sessionDocs.doc(id).update({
+      'completed': completed,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }),
+    (sessions) =>
+        sessions.any((entry) => entry.id == id && entry.completed == completed),
+  );
+
+  @override
+  Future<bool> deletePlan(String id) => _write(
+    _plans,
+    () => _planDocs.doc(id).delete(),
+    (plans) => plans.every((entry) => entry.id != id),
+  );
+
+  @override
+  Future<bool> deleteSession(String id) => _write(
+    _sessions,
+    () => _sessionDocs.doc(id).delete(),
+    (sessions) => sessions.every((entry) => entry.id != id),
+  );
+
+  // The SDK owns the write queue. A matching native snapshot can release the UI
+  // while the original Future still tracks acknowledgement and rejection.
+  Future<bool> _write<T>(
+    _WorkoutFeed<T> feed,
+    Future<void> Function() operation,
+    bool Function(List<T>) applied,
+  ) async {
     _checkWrites();
-    await _write(
-      () => _sessionDocs.doc(session.id).set({
-        ...FirestoreWorkoutCodec.writeSession(session),
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }),
+    final local = Completer<bool>();
+    final revision = feed.revision;
+    var locallyVisible = false;
+    final subscription = feed.changes.listen(
+      (values) {
+        if (!local.isCompleted &&
+            feed.revision != revision &&
+            feed.sync != WorkoutSync.failed &&
+            applied(values)) {
+          locallyVisible = true;
+          local.complete(false);
+        }
+      },
+      onDone: () {
+        if (!local.isCompleted) {
+          local.completeError(StateError('Sessão indisponível.'));
+        }
+      },
     );
-  }
-
-  @override
-  Future<void> setCompleted(String id, bool completed) async {
-    _checkWrites();
-    await _write(
-      () => _sessionDocs.doc(id).update({
-        'completed': completed,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }),
-    );
-  }
-
-  @override
-  Future<void> deletePlan(String id) async {
-    _checkWrites();
-    await _write(() => _planDocs.doc(id).delete());
-  }
-
-  @override
-  Future<void> deleteSession(String id) async {
-    _checkWrites();
-    await _write(() => _sessionDocs.doc(id).delete());
-  }
-
-  Future<void> _write(Future<void> Function() operation) async {
-    _checkWrites();
-    final write = operation();
-    _writes.add(write);
-    _plans.publish();
     try {
-      await write;
-    } finally {
-      _writes.remove(write);
+      final write = operation();
+      _writes.add(write);
       _plans.publish();
+      final server = write
+          .then<bool>(
+            (_) => true,
+            onError: (Object error, StackTrace stack) {
+              if (locallyVisible) writeRejected = true;
+              Error.throwWithStackTrace(error, stack);
+            },
+          )
+          .whenComplete(() {
+            _writes.remove(write);
+            _plans.publish();
+          });
+      return await Future.any([server, local.future]);
+    } finally {
+      await subscription.cancel();
     }
   }
 
@@ -204,6 +253,7 @@ class _WorkoutFeed<T> {
   final _changes = StreamController<List<T>>.broadcast();
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subscription;
   WorkoutSync sync = WorkoutSync.loading;
+  int revision = 0;
   List<T> _values = List<T>.empty();
   List<T> get values => _values;
   Stream<List<T>> get changes => _changes.stream;
@@ -219,6 +269,7 @@ class _WorkoutFeed<T> {
             : snapshot.metadata.isFromCache
             ? WorkoutSync.cached
             : WorkoutSync.confirmed;
+        revision++;
         _changes.add(values);
       } on Object catch (error) {
         _fail(error);

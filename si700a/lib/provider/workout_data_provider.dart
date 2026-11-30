@@ -10,19 +10,21 @@ abstract interface class WorkoutDataProvider {
   WorkoutSync get planSync;
   WorkoutSync get sessionSync;
   bool get hasPendingWrites;
+  bool get writeRejected;
+  void dismissWriteRejection();
   Future<void> retryReads();
   Future<void> prepareLogout();
   void resumeWrites();
   void dispose();
-  Future<void> deletePlan(String id);
-  Future<void> deleteSession(String id);
+  Future<bool> deletePlan(String id);
+  Future<bool> deleteSession(String id);
   WorkoutProfile? get profile;
   List<WorkoutPlan> get plans;
   List<WorkoutSession> get sessions;
   Stream<List<WorkoutPlan>> get planChanges;
   Stream<List<WorkoutSession>> get sessionChanges;
 
-  Future<WorkoutPlan> savePlan({
+  Future<({WorkoutPlan plan, bool confirmed})> savePlan({
     String? id,
     required String name,
     required WorkoutCategory category,
@@ -32,8 +34,8 @@ abstract interface class WorkoutDataProvider {
   });
 
   String newSessionId();
-  Future<void> saveSession(WorkoutSession session);
-  Future<void> setCompleted(String id, bool completed);
+  Future<bool> saveSession(WorkoutSession session);
+  Future<bool> setCompleted(String id, bool completed);
 }
 
 class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
@@ -61,6 +63,12 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
   bool get hasPendingWrites => false;
 
   @override
+  bool get writeRejected => false;
+
+  @override
+  void dismissWriteRejection() {}
+
+  @override
   Future<void> retryReads() async {}
 
   @override
@@ -85,7 +93,7 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
   Stream<List<WorkoutSession>> get sessionChanges => _sessionChanges.stream;
 
   @override
-  Future<WorkoutPlan> savePlan({
+  Future<({WorkoutPlan plan, bool confirmed})> savePlan({
     String? id,
     required String name,
     required WorkoutCategory category,
@@ -111,7 +119,7 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
     );
     _plans[id] = plan;
     _planChanges.add(plans);
-    return plan;
+    return (plan: plan, confirmed: true);
   }
 
   @override
@@ -124,31 +132,35 @@ class InMemoryWorkoutDataProvider implements WorkoutDataProvider {
   }
 
   @override
-  Future<void> saveSession(WorkoutSession session) async {
+  Future<bool> saveSession(WorkoutSession session) async {
     _sessions[session.id] = session;
     _sessionChanges.add(sessions);
+    return true;
   }
 
   @override
-  Future<void> setCompleted(String id, bool completed) async {
+  Future<bool> setCompleted(String id, bool completed) async {
     final session = _sessions[id];
     if (session == null) {
       throw StateError('Registro indisponível');
     }
     _sessions[id] = session.withCompletion(completed);
     _sessionChanges.add(sessions);
+    return true;
   }
 
   @override
-  Future<void> deletePlan(String id) async {
+  Future<bool> deletePlan(String id) async {
     _plans.remove(id);
     _planChanges.add(plans);
+    return true;
   }
 
   @override
-  Future<void> deleteSession(String id) async {
+  Future<bool> deleteSession(String id) async {
     _sessions.remove(id);
     _sessionChanges.add(sessions);
+    return true;
   }
 
   @override
