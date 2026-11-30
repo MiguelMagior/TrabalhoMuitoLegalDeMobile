@@ -8,6 +8,7 @@ enum PlanSaveResult {
   missingName,
   missingStepName,
   tooManySteps,
+  fieldsTooLong,
   failed,
   busy,
 }
@@ -69,6 +70,14 @@ class PlanBloc {
     }
     if (steps.length > 12) return PlanSaveResult.tooManySteps;
 
+    if (title.length > 80 ||
+        steps.any(
+          (step) =>
+              step.name.trim().length > 80 || step.detail.trim().length > 500,
+        )) {
+      return PlanSaveResult.fieldsTooLong;
+    }
+
     _saving = true;
     _publish();
     try {
@@ -88,6 +97,23 @@ class PlanBloc {
       return PlanSaveResult.failed;
     } on StateError {
       return PlanSaveResult.failed;
+    } finally {
+      _saving = false;
+      _publish();
+    }
+  }
+
+  Future<bool> deletePlan(String id) async {
+    if (_saving) return false;
+    _saving = true;
+    _publish();
+    try {
+      await _provider.deletePlan(id);
+      return true;
+    } on Exception {
+      return false;
+    } on StateError {
+      return false;
     } finally {
       _saving = false;
       _publish();

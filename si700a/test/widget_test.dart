@@ -1,10 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si700a/main.dart';
 import 'package:si700a/model/auth_user.dart';
 import 'package:si700a/provider/auth_data_provider.dart';
 
+import 'package:si700a/model/workout_profile.dart';
+import 'package:si700a/provider/workout_data_provider.dart';
+import 'package:si700a/provider/workout_examples.dart';
+
 import 'fake_auth_data_provider.dart';
+
+WorkoutDataProvider _workoutFake(AuthUser user) => InMemoryWorkoutDataProvider(
+  profile: WorkoutProfile(name: 'Teste', email: user.email ?? ''),
+  sessions: exampleHistory(),
+);
 
 Future<void> _login(WidgetTester tester, String email) async {
   await tester.enterText(find.byType(TextField).at(0), email);
@@ -13,13 +24,33 @@ Future<void> _login(WidgetTester tester, String email) async {
   await tester.pumpAndSettle();
 }
 
+class _TrackingProvider extends InMemoryWorkoutDataProvider {
+  _TrackingProvider() : super(plans: [examplePlan]);
+  bool disposed = false;
+  final logout = Completer<void>();
+
+  @override
+  Future<void> prepareLogout() => logout.future;
+
+  @override
+  void dispose() {
+    disposed = true;
+    super.dispose();
+  }
+}
+
 void main() {
   testWidgets('passes a saved plan through execution, history and profile', (
     tester,
   ) async {
     final provider = FakeAuthDataProvider();
     addTearDown(provider.close);
-    await tester.pumpWidget(MyApp(initializeAuth: () async => provider));
+    await tester.pumpWidget(
+      MyApp(
+        initializeAuth: () async => provider,
+        createWorkoutProvider: _workoutFake,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('LOGIN'), findsOneWidget);
     await _login(tester, 'a@example.com');
@@ -145,7 +176,17 @@ void main() {
         emitInitial: false,
       );
       addTearDown(provider.close);
-      await tester.pumpWidget(MyApp(initializeAuth: () async => provider));
+      final instances = <_TrackingProvider>[];
+      await tester.pumpWidget(
+        MyApp(
+          initializeAuth: () async => provider,
+          createWorkoutProvider: (_) {
+            final instance = _TrackingProvider();
+            instances.add(instance);
+            return instance;
+          },
+        ),
+      );
       await tester.pump();
       expect(find.text('Verificando a sessão…'), findsOneWidget);
       expect(find.text('Início'), findsNothing);
@@ -159,12 +200,45 @@ void main() {
       provider.emit(const AuthUser(uid: 'b', email: 'b@example.com'));
       await tester.pumpAndSettle();
       expect(find.text('CONCLUIR'), findsNothing);
+      expect(instances, hasLength(2));
+      expect(instances.first.disposed, isTrue);
+      expect(instances.last.disposed, isFalse);
       expect(find.text('Início'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(provider.cancellations, 1);
+      expect(instances.last.disposed, isTrue);
     },
   );
+
+  testWidgets('logout espera a fila e descarta o provider da conta', (
+    tester,
+  ) async {
+    final auth = FakeAuthDataProvider(
+      currentUser: const AuthUser(uid: 'a', email: 'a@example.com'),
+    );
+    final workouts = _TrackingProvider();
+    addTearDown(auth.close);
+    await tester.pumpWidget(
+      MyApp(
+        initializeAuth: () async => auth,
+        createWorkoutProvider: (_) => workouts,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sair da Conta'));
+    await tester.tap(find.text('Sair da Conta'));
+    await tester.pump();
+    expect(auth.currentUser?.uid, 'a');
+    expect(workouts.disposed, isFalse);
+    workouts.logout.complete();
+    await tester.pumpAndSettle();
+    expect(auth.currentUser, isNull);
+    expect(find.text('LOGIN'), findsOneWidget);
+    expect(workouts.disposed, isTrue);
+  });
 
   testWidgets('recovers from initialization failure and exposes public forms', (
     tester,
@@ -174,6 +248,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       MyApp(
+        createWorkoutProvider: _workoutFake,
         initializeAuth: () async {
           if (attempts++ == 0) throw StateError('Firebase indisponível');
           return provider;

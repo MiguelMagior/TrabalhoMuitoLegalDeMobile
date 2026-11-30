@@ -104,3 +104,49 @@ Use duas caixas de e-mail de teste acessíveis e o APK de depuração. Em `si700
 | 6. Saia e solicite recuperação para A. Use o e-mail recebido para redefinir a senha. | O app exibe confirmação neutra. A senha nova funciona e a anterior é rejeitada. |
 
 Registre a versão do Android, a identificação do APK e o resultado de cada passo. O armazenamento persistente de treinos e a autorização por documento ficam para a Etapa 04.
+
+## Validação da Etapa 04
+
+A implementação em Android passou a usar `cloud_firestore` 7.2.0 com as opções FlutterFire de `si700-workout`. O Provider assina o banco padrão para o UID de cada sessão e atende Início, Inserir, Treino, Registros e Perfil. A modelagem e a estimativa de consumo estão no [desenho Firestore](firestore-design.md).
+
+### Provisionamento
+
+Na finalização, o CLI voltou a receber HTTP 403 por indisponibilidade da API Firestore. Após reativá-la, `firebase firestore:databases:list --project si700-workout` retornou `No databases found`. O responsável autorizou a região `southamerica-east1`.
+
+O Firebase CLI criou o banco `projects/si700-workout/databases/(default)` em **30/11/2026 às 02:52:43 UTC**. O comando `firestore:databases:get` confirmou **Firestore Native**, edição **Standard** e região **São Paulo (`southamerica-east1`)**. O banco iniciou com regras fechadas por padrão. As consultas anterior e posterior ao provisionamento confirmaram `billingEnabled=false` e ausência de conta de faturamento vinculada, compatíveis com Spark.
+
+Após a aprovação dos testes locais, a publicação foi restrita aos arquivos `firestore.rules` e `firestore.indexes.json`:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes --project si700-workout
+```
+
+O ruleset ativo é `38f9744d-99ae-4691-863b-4c5bd13a72de`. O conteúdo remoto foi comparado com o arquivo local e era idêntico. O CLI e a consulta de metadados confirmaram a isenção de indexação de `workoutPlans.steps`, sem reversão pendente. As consultas reais por `name` e `startedAt` confirmaram os índices simples usados pelo aplicativo. [Banco no Firebase Console](https://console.firebase.google.com/project/si700-workout/firestore/databases/-default-/data)
+
+### Verificações
+
+| Verificação | Resultado |
+| --- | --- |
+| Resolução Flutter | `flutter pub get` e `flutter pub get --offline --enforce-lockfile` passaram. O lockfile acrescentou somente Firestore, a interface de plataforma e a implementação Web. |
+| Flutter | `flutter analyze --no-pub` sem diagnósticos, `flutter test --no-pub` com 18 testes aprovados e `flutter build apk --debug --no-pub` concluído. APK em `si700a/build/app/outputs/flutter-apk/app-debug.apk`. |
+| Emulator Suite Firestore 1.22.0 | Três cenários passaram, além do teste agregador do Node. Uma revisão intermediária atingiu o limite de expressões das regras com 12 etapas, e a validação simplificada passou no limite de 12 etapas e sete dias. Cobrem CRUD do proprietário, histórico após excluir o plano, consultas ordenadas, recusa de visitante e outra conta, caminhos fora do esquema, campos indevidos e limites. |
+| Firebase real | Execução `etapa04-e6888b36-b6e` no banco padrão de `si700-workout`. O SDK cliente confirmou CRUD de planos, registro, consulta e atualização de sessões, preservação do histórico após editar e excluir o plano, e recusa de acessos anônimos, cruzados e documentos inválidos. |
+| Android | ADB sem dispositivo conectado. O AVD local apresentou falha sem KVM na Etapa 03. A validação de Auth pelo APK e o fluxo com Firestore continuam pendentes. |
+
+O teste remoto usou duas contas comuns criadas pelo SDK cliente do Firebase Authentication e uma sessão de visitante. As tentativas negadas retornaram `permission-denied`. Os UIDs temporários tiveram as duas coleções verificadas vazias antes da exclusão das contas, e o Firebase Authentication confirmou ambas as exclusões. A comparação do ruleset e a inspeção de faturamento e de índices foram consultas administrativas de configuração. Os dados do teste passaram pelas regras do cliente.
+
+Os testes Flutter de modelos, BLoCs e widgets usam fakes. A verificação do isolamento e da validade das regras no servidor foi feita com o emulador oficial e identidades de teste. Para repetir a suíte de regras, use Node, Java e Firebase CLI e execute a partir de `si700a/`:
+
+```bash
+npm install --prefix /tmp/si700-rules @firebase/rules-unit-testing@6.0.0 firebase@13.4.0
+NODE_PATH=/tmp/si700-rules/node_modules firebase emulators:exec --only firestore \
+  --project demo-si700 "node --test test/firestore/rules.test.cjs"
+```
+
+### Demonstração no Firebase Console
+
+1. Com o banco e as regras publicados, entre pelo APK com uma conta de teste. Confirme o UID da conta em **Authentication → Usuários**.
+2. Crie um plano com nome identificável, selecione-o em **Início** e conclua o treino. Em **Firestore Database → Dados**, abra `users/{uid}/workoutPlans` e `users/{uid}/workoutSessions`. Mostre os IDs, a categoria, os horários e o vínculo `planId`. Aguarde confirmação do servidor para mostrar os documentos efetivamente gravados.
+3. Reabra o app e confira o plano e o histórico. Edite e exclua o plano. Mostre que a sessão conserva o título, a categoria e a referência originais no Console.
+4. Filtre o histórico pelo dia e mostre a imagem de categoria. Altere a conclusão e confira o documento e o total do Perfil. Use a confirmação de exclusão para remover a sessão de teste.
+5. Entre com a segunda conta. Mostre que as listas correspondem ao UID dela. Na apresentação, explique que o Console é uma visão administrativa e que o aplicativo é restringido pelas regras. Use somente documentos e contas de teste para as operações de demonstração.

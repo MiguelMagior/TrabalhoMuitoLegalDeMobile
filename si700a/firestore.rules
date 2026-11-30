@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function text(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function category(value) {
+      return value in ['strength', 'cardio', 'flexibility'];
+    }
+
+    function validStep(step) {
+      return step is map && step.size() == 2
+        && step.name.matches('(?s).{1,80}')
+        && step.detail.matches('(?s).{0,500}');
+    }
+
+    function stepAt(steps, i) {
+      return steps.size() <= i || validStep(steps[i]);
+    }
+
+    function dayAt(days, i) {
+      return days.size() <= i || days[i] is int;
+    }
+
+    function validDays(days) {
+      let unique = days.toSet();
+      return days is list && days.size() <= 7
+        && unique.size() == days.size()
+        && unique.hasOnly([1, 2, 3, 4, 5, 6, 7])
+        && dayAt(days, 0) && dayAt(days, 1) && dayAt(days, 2)
+        && dayAt(days, 3) && dayAt(days, 4) && dayAt(days, 5) && dayAt(days, 6);
+    }
+
+    function validSteps(steps) {
+      return steps is list && steps.size() >= 1 && steps.size() <= 12
+        && stepAt(steps, 0) && stepAt(steps, 1) && stepAt(steps, 2)
+        && stepAt(steps, 3) && stepAt(steps, 4) && stepAt(steps, 5)
+        && stepAt(steps, 6) && stepAt(steps, 7) && stepAt(steps, 8)
+        && stepAt(steps, 9) && stepAt(steps, 10) && stepAt(steps, 11);
+    }
+
+    function validPlan(d) {
+      return d.size() == 7
+        && text(d.name, 1, 80) && category(d.category)
+        && validDays(d.weekdays) && validSteps(d.steps)
+        && d.alarmEnabled is bool;
+    }
+
+    function validSession(d) {
+      let required = ['planId', 'title', 'category', 'startedAt', 'endedAt',
+        'durationSeconds', 'completed', 'createdAt', 'updatedAt'];
+      return d.keys().hasAll(required) && d.keys().hasOnly(required)
+        && text(d.planId, 1, 120) && text(d.title, 1, 80)
+        && category(d.category) && d.completed is bool
+        && d.startedAt is timestamp && d.endedAt is timestamp
+        && d.endedAt >= d.startedAt && d.durationSeconds is int
+        && d.durationSeconds >= 0
+        && duration.value(d.durationSeconds, 's') <= d.endedAt - d.startedAt;
+    }
+
+    function createdNow(d) {
+      return d.createdAt == request.time && d.updatedAt == request.time;
+    }
+
+    function updatedNow(d) {
+      return d.createdAt == resource.data.createdAt && d.updatedAt == request.time;
+    }
+
+    match /users/{uid}/workoutPlans/{planId} {
+      allow get, list, delete: if owner(uid);
+      allow create: if owner(uid) && createdNow(request.resource.data)
+        && validPlan(request.resource.data);
+      allow update: if owner(uid) && updatedNow(request.resource.data)
+        && validPlan(request.resource.data);
+    }
+
+    match /users/{uid}/workoutSessions/{sessionId} {
+      allow get, list, delete: if owner(uid);
+      allow create: if owner(uid) && validSession(request.resource.data)
+        && request.resource.data.completed == true && createdNow(request.resource.data);
+      allow update: if owner(uid) && validSession(request.resource.data)
+        && updatedNow(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['completed', 'updatedAt']);
+    }
+  }
+}

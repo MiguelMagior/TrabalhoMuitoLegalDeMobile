@@ -8,12 +8,12 @@ Aplicativo desenvolvido na disciplina **SI700 — Programação para Dispositivo
 
 ## Funcionalidades disponíveis
 
-- Criar e editar planos de força, cardio ou flexibilidade, com dias da semana e etapas de exercício.
+- Criar, editar e excluir planos de força, cardio ou flexibilidade, com dias da semana e etapas de exercício.
 - Selecionar um plano e executá-lo com checklist e cronômetro que pode ser pausado e retomado.
-- Registrar treinos concluídos, filtrar o histórico por data e atualizar a marcação de conclusão.
+- Registrar treinos concluídos, filtrar o histórico por data e atualizar a marcação de conclusão ou excluir um registro.
 - Acompanhar o resumo semanal, a sequência de dias com treino e a distribuição por categoria.
 
-O acesso às telas de treino usa Firebase Authentication por e-mail e senha. O app oferece cadastro, recuperação de senha e saída pelo Perfil. Planos e registros criados ficam em memória durante a sessão de uso.
+O acesso às telas de treino usa Firebase Authentication por e-mail e senha. O app oferece cadastro, recuperação de senha e saída pelo Perfil. Planos e registros usam Cloud Firestore em coleções privadas por UID, com cache e sincronização nativos.
 
 ## Tecnologias e arquitetura
 
@@ -22,8 +22,9 @@ O projeto usa **Flutter**, **Dart**, **Material 3** e **Streams do Dart** para p
 ```mermaid
 flowchart LR
     V["View<br/>Telas e interações"] --> B["BLoC<br/>Estado e regras do fluxo"]
-    B --> P["Data Provider<br/>Autenticação e dados em memória"]
+    B --> P["Data Provider<br/>Autenticação e persistência"]
     P --> A["Firebase Authentication"]
+    P --> F["Cloud Firestore"]
 ```
 
 As telas encaminham ações aos BLoCs e exibem os estados que eles publicam. Os BLoCs coordenam os fluxos e delegam o acesso aos dados aos Providers. Os modelos Dart representam planos, sessões e dados de perfil.
@@ -75,7 +76,7 @@ Na raiz do repositório, o caminho do APK gerado é `si700a/build/app/outputs/fl
 
 O Android está configurado para **SI700 Workout** (`si700-workout`), no Spark, com applicationId `com.si700a.si700a`. O app lê `si700a/lib/firebase_options.dart`, gerado pelo FlutterFire CLI. O Gradle processa `si700a/android/app/google-services.json`. Esses arquivos contêm a configuração pública do SDK cliente. Com eles presentes, a execução do app dispensa login no Firebase CLI.
 
-A configuração remota de e-mail e senha foi conferida. Consulte o [registro de validação](docs/project-status.md#validação-da-etapa-03) e o [roteiro manual para Android](docs/project-status.md#roteiro-de-validação-manual-em-android). Os treinos continuam em memória. A persistência e as regras de autorização por UID são previstas para o Firestore. [Modelagem Firestore](docs/firestore-design.md)
+A configuração remota de e-mail e senha foi conferida. Consulte o [registro de validação](docs/project-status.md#validação-da-etapa-03) e o [roteiro manual para Android](docs/project-status.md#roteiro-de-validação-manual-em-android). A integração de treinos usa o banco Firestore padrão de `si700-workout`, edição Standard em São Paulo. As regras estão publicadas e a validação remota com usuários comuns passou. A execução dos fluxos pelo APK segue pendente. Consulte a [configuração da Etapa 04](docs/project-status.md#validação-da-etapa-04), a [modelagem](docs/firestore-design.md) e o [roteiro de demonstração no Console](docs/project-status.md#demonstração-no-firebase-console).
 
 ## Branches
 

@@ -4,7 +4,7 @@ Projeto acadêmico da Faculdade de Tecnologia da UNICAMP. Evolua o aplicativo Fl
 
 ## Escopo vigente
 
-As Etapas 01 e 02 foram aprovadas. A Etapa 03 está autorizada. O app Android está registrado no projeto Firebase Spark `si700-workout`. Use esse projeto para as verificações de Auth da Etapa 03. A Etapa 04 aguarda autorização. Android é a primeira plataforma de referência. O `enunciado_2.pdf` foi lido integralmente. Registre a disponibilidade do vídeo da primeira entrega e confira as promessas quando houver acesso.
+As Etapas 01 e 02 foram aprovadas. A Etapa 03 está autorizada. O app Android está registrado no projeto Firebase Spark `si700-workout`. Use esse projeto para as verificações de Auth da Etapa 03. O Firestore padrão da Etapa 04 está no projeto Spark `si700-workout`, região `southamerica-east1`, edição Standard e modo Native. O serviço remoto foi validado com usuários comuns. A validação pelo APK das Etapas 03 e 04 segue pendente. A Etapa 05 aguarda autorização. Android é a primeira plataforma de referência. O `enunciado_2.pdf` foi lido integralmente. Registre a disponibilidade do vídeo da primeira entrega e confira as promessas quando houver acesso.
 
 ## Decisões estabelecidas
 

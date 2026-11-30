@@ -30,3 +30,13 @@ Os registros abaixo consolidam decisões estabelecidas pelo responsável. Os det
 | E-mail e senha com verificação de endereço facultativa | O escopo acadêmico permite entrar após cadastro. O cliente valida os campos e o Firebase aplica a política de senha. O reset usa confirmação neutra. |
 | Android em projeto Spark único | O applicationId é `com.si700a.si700a`. O FlutterFire CLI gerou as opções do projeto `si700-workout` em `lib/firebase_options.dart`. O Auth Provider usa esse arquivo e o Android aplica o plugin Google Services. Os projetos das demais plataformas estão preservados e o registro nesses alvos fica pendente. |
 | Identidade do Auth e treinos em memória | A composição disponibiliza o UID da sessão. O e-mail real aparece no Perfil. Métricas de exemplo permanecem locais. A autorização dos documentos será aplicada na Etapa 04. |
+
+## Decisões da Etapa 04
+
+| Decisão | Contexto e consequência |
+| --- | --- |
+| Coleções abaixo do UID | `workoutPlans` e `workoutSessions` isolam consultas e escritas. Regras permitem acesso apenas ao titular e recusam documentos fora desse esquema. |
+| Histórico independente do plano | A sessão conserva o ID, o título e a categoria da execução. Alterações e exclusões de planos preservam o histórico. |
+| Duas assinaturas compartilhadas | Uma fonte de planos e uma de sessões evitam leituras redundantes entre telas. O custo inicial acompanha o tamanho do histórico de cada conta. |
+| Dados reais no Perfil | Identidade vem do Auth e o total vem das sessões. Peso e altura ficam indisponíveis até existir perfil de negócio. |
+| Saída aguarda sincronização | A composição suspende novas escritas e aguarda a fila nativa por até quatro segundos. Em caso de espera superior, mantém a sessão e a fila do SDK. |

@@ -291,9 +291,9 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     ),
                     elevation: 2,
                   ),
-                  child: const Text(
-                    'CONCLUIR',
-                    style: TextStyle(fontSize: 18, letterSpacing: 1.0),
+                  child: Text(
+                    _bloc.saving ? 'AGUARDANDO CONFIRMAÇÃO…' : 'CONCLUIR',
+                    style: const TextStyle(fontSize: 18, letterSpacing: 1.0),
                   ),
                 ),
               ),

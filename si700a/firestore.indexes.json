@@ -1,0 +1,10 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "workoutPlans",
+      "fieldPath": "steps",
+      "indexes": []
+    }
+  ]
+}

@@ -60,7 +60,10 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    const Text('Nome do Usuário', style: AppTheme.title),
+                    Text(
+                      profile?.name ?? 'Nome do Usuário',
+                      style: AppTheme.title,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       profile?.email ?? '',

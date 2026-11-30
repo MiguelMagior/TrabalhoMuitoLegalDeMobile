@@ -8,22 +8,26 @@ import 'bloc/overview_bloc.dart';
 import 'bloc/plan_bloc.dart';
 import 'config/app_theme.dart';
 import 'model/auth_user.dart';
-import 'model/workout_profile.dart';
 import 'provider/auth_data_provider.dart';
 import 'provider/workout_data_provider.dart';
-import 'provider/workout_examples.dart';
+import 'provider/firestore_workout_data_provider.dart';
 import 'view/login_screen.dart';
 import 'view/navigation_screen.dart';
 
 void main() => runApp(const MyApp());
 
+WorkoutDataProvider _createWorkoutProvider(AuthUser user) =>
+    FirestoreWorkoutDataProvider(user);
+
 class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     this.initializeAuth = FirebaseAuthDataProvider.initialize,
+    this.createWorkoutProvider = _createWorkoutProvider,
   });
 
   final Future<AuthDataProvider> Function() initializeAuth;
+  final WorkoutDataProvider Function(AuthUser) createWorkoutProvider;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -56,6 +60,7 @@ class _MyAppState extends State<MyApp> {
       return _AuthGate(
         key: ObjectKey(_initialization),
         provider: snapshot.requireData,
+        createWorkoutProvider: widget.createWorkoutProvider,
         onRetry: _retry,
       );
     },
@@ -71,9 +76,15 @@ MaterialApp _app({Key? key, required Widget home}) => MaterialApp(
 );
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate({super.key, required this.provider, required this.onRetry});
+  const _AuthGate({
+    super.key,
+    required this.provider,
+    required this.onRetry,
+    required this.createWorkoutProvider,
+  });
 
   final AuthDataProvider provider;
+  final WorkoutDataProvider Function(AuthUser) createWorkoutProvider;
   final VoidCallback onRetry;
 
   @override
@@ -107,6 +118,7 @@ class _AuthGateState extends State<_AuthGate> {
             user: state.user!,
             bloc: _bloc,
             busy: state.busy,
+            createProvider: widget.createWorkoutProvider,
           ),
           AuthSession.failed => _AuthStatusScreen(
             state.error!,
@@ -152,29 +164,24 @@ class _WorkoutArea extends StatefulWidget {
     required this.user,
     required this.bloc,
     required this.busy,
+    required this.createProvider,
   });
 
   final AuthUser user;
   final AuthBloc bloc;
   final bool busy;
+  final WorkoutDataProvider Function(AuthUser) createProvider;
 
   @override
   State<_WorkoutArea> createState() => _WorkoutAreaState();
 }
 
 class _WorkoutAreaState extends State<_WorkoutArea> {
-  late final _provider = InMemoryWorkoutDataProvider(
-    profile: WorkoutProfile(
-      name: widget.user.displayName ?? 'Nome do Usuário',
-      email: widget.user.email ?? '',
-      weightKg: exampleProfile.weightKg,
-      heightM: exampleProfile.heightM,
-    ),
-    sessions: exampleHistory(),
-  );
+  late final _provider = widget.createProvider(widget.user);
+  bool _waitingToSignOut = false;
   late final _history = HistoryBloc(_provider);
   late final _plans = PlanBloc(_provider);
-  late final _overview = OverviewBloc(_provider, examplePlan);
+  late final _overview = OverviewBloc(_provider, null);
 
   @override
   void dispose() {
@@ -186,14 +193,34 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
   }
 
   Future<void> _signOut() async {
-    if (widget.bloc.state.busy) return;
-    await widget.bloc.signOut();
-    if (!mounted) return;
-    final error = widget.bloc.state.error;
-    if (error != null && widget.bloc.state.user?.uid == widget.user.uid) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+    if (_waitingToSignOut || widget.bloc.state.busy) return;
+    setState(() => _waitingToSignOut = true);
+    var leaving = false;
+    try {
+      await _overview.prepareLogout();
+      if (!mounted || widget.bloc.state.user?.uid != widget.user.uid) return;
+      await widget.bloc.signOut();
+      leaving = widget.bloc.state.error == null;
+      if (!mounted || widget.bloc.state.user?.uid != widget.user.uid) return;
+      final error = widget.bloc.state.error;
+      if (error != null) _showLogoutError(error);
+    } on Exception {
+      if (mounted) {
+        _showLogoutError(
+          'A saída aguarda a sincronização. Confira a conexão e tente de novo.',
+        );
+      }
+    } finally {
+      if (mounted && !leaving) {
+        _overview.resumeWrites();
+        setState(() => _waitingToSignOut = false);
+      }
     }
+  }
+
+  void _showLogoutError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -201,6 +228,6 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
     history: _history,
     plans: _plans,
     overview: _overview,
-    onSignOut: widget.busy ? null : _signOut,
+    onSignOut: widget.busy || _waitingToSignOut ? null : _signOut,
   );
 }
