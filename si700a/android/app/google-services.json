@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "141020953399",
+    "project_id": "si700-workout",
+    "storage_bucket": "si700-workout.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:141020953399:android:ec6ec4602fbd07e862b8b2",
+        "android_client_info": {
+          "package_name": "com.si700a.si700a"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLSYbFhgG6t66Y1Fa9wsPF-Ew3oDeQiCA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

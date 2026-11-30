@@ -14,6 +14,10 @@ O UID fica no caminho, sem campo de propriedade editável. Sem coleção compart
 
 `WorkoutPlan`, `WorkoutStep` e `WorkoutSession` fornecem conversão de mapas com chave de documento externa e categorias em strings, como proposto. Os timestamps são representados por `DateTime` nesses mapas. O futuro Provider fará a tradução de `Timestamp`. A flag de alarme é preservada no formulário e na memória sem comportamento de notificação. A autorização do recurso é necessária antes de persistir esse campo. A linha fictícia de descanso pertence às amostras do protótipo e não faz parte do esquema de sessão. `WorkoutProfile` é um modelo de apresentação com identidade fictícia e métricas. O modelo documental de perfil continua limitado às métricas que forem confirmadas.
 
+## Identidade disponível após a Etapa 03
+
+A composição privada recebe `AuthUser.uid` pelo estado de sessão do Auth BLoC e reinicializa a fonte em memória a cada troca de sessão. Na Etapa 04, injete esse UID nos Providers de domínio ao construí-los e consulte apenas os caminhos do titular. `AuthDataProvider.currentUser` oferece a identidade atualmente reconhecida pelo SDK para operações que precisem verificá-la. A proteção de navegação é local. O Firestore deverá exigir `request.auth.uid == uid` nas regras para autorizar acesso aos documentos. E-mail e identidade básica vêm do Auth. O documento de perfil permanece condicionado às métricas de negócio aprovadas.
+
 ## Consultas e índices
 
 - **Início** consulta planos com `arrayContains` no dia ISO e sessões do intervalo semanal por `startedAt`. Ordena planos retornados localmente se houver mais de um e permite escolher o treino do dia quando necessário. Reutiliza as sessões para a semana e o gráfico do mesmo período. A regra para ofensiva, fuso de referência e tratamento de descanso ficam pendentes. Definir limites locais do dia e da semana convertidos a instantes, usando intervalos semiabertos.

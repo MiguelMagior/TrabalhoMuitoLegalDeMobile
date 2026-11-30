@@ -6,9 +6,10 @@ import 'package:si700a/bloc/plan_bloc.dart';
 import 'package:si700a/bloc/training_bloc.dart';
 import 'package:si700a/model/workout_plan.dart';
 import 'package:si700a/model/workout_session.dart';
-import 'package:si700a/provider/auth_data_provider.dart';
 import 'package:si700a/provider/workout_data_provider.dart';
 import 'package:si700a/provider/workout_examples.dart';
+
+import 'fake_auth_data_provider.dart';
 
 void main() {
   late InMemoryWorkoutDataProvider data;
@@ -156,16 +157,24 @@ void main() {
   });
 
   test(
-    'preview starts signed out and closes the demonstration area on logout',
+    'opens and closes private access from provider session events',
     () async {
-      final provider = PreviewAuthDataProvider();
-      addTearDown(provider.dispose);
+      final provider = FakeAuthDataProvider();
       final auth = AuthBloc(provider);
-      expect(auth.canOpenPrivateArea, isFalse);
-      await auth.signIn('', '');
-      expect(auth.canOpenPrivateArea, isTrue);
+      addTearDown(() async {
+        await auth.dispose();
+        await provider.close();
+      });
+
+      expect(auth.state.session, AuthSession.checking);
+      await pumpEventQueue();
+      expect(auth.state.session, AuthSession.signedOut);
+      await auth.signIn('aluno@example.com', 'senha-de-teste');
+      await pumpEventQueue();
+      expect(auth.state.session, AuthSession.signedIn);
       await auth.signOut();
-      expect(auth.canOpenPrivateArea, isFalse);
+      await pumpEventQueue();
+      expect(auth.state.session, AuthSession.signedOut);
     },
   );
 }

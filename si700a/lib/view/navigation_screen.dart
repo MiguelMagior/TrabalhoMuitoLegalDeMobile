@@ -21,7 +21,7 @@ class MainNavigationScreen extends StatefulWidget {
   final HistoryBloc history;
   final PlanBloc plans;
   final OverviewBloc overview;
-  final Future<void> Function() onSignOut;
+  final Future<void> Function()? onSignOut;
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();

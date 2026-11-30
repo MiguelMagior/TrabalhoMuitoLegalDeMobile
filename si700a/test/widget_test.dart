@@ -1,15 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si700a/main.dart';
+import 'package:si700a/model/auth_user.dart';
+import 'package:si700a/provider/auth_data_provider.dart';
+
+import 'fake_auth_data_provider.dart';
+
+Future<void> _login(WidgetTester tester, String email) async {
+  await tester.enterText(find.byType(TextField).at(0), email);
+  await tester.enterText(find.byType(TextField).at(1), 'senha-de-teste');
+  await tester.tap(find.text('ENTRAR'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('passes a saved plan through execution, history and profile', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
-    expect(find.text('LOGIN'), findsOneWidget);
-    await tester.tap(find.text('ENTRAR'));
+    final provider = FakeAuthDataProvider();
+    addTearDown(provider.close);
+    await tester.pumpWidget(MyApp(initializeAuth: () async => provider));
     await tester.pumpAndSettle();
+    expect(find.text('LOGIN'), findsOneWidget);
+    await _login(tester, 'a@example.com');
 
     await tester.tap(find.text('Inserir'));
     await tester.pumpAndSettle();
@@ -112,5 +125,86 @@ void main() {
     await tester.tap(find.text('Sair da Conta'));
     await tester.pumpAndSettle();
     expect(find.text('LOGIN'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Início'), findsNothing);
+
+    await _login(tester, 'b@example.com');
+    expect(find.text('Meu treino'), findsNothing);
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    expect(find.text('b@example.com'), findsOneWidget);
+    expect(find.text('a@example.com'), findsNothing);
+  });
+
+  testWidgets(
+    'restores a session and removes an active private route on account change',
+    (tester) async {
+      final provider = FakeAuthDataProvider(
+        currentUser: const AuthUser(uid: 'a', email: 'a@example.com'),
+        emitInitial: false,
+      );
+      addTearDown(provider.close);
+      await tester.pumpWidget(MyApp(initializeAuth: () async => provider));
+      await tester.pump();
+      expect(find.text('Verificando a sessão…'), findsOneWidget);
+      expect(find.text('Início'), findsNothing);
+
+      provider.emit(provider.currentUser);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('INICIAR'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONCLUIR'), findsOneWidget);
+
+      provider.emit(const AuthUser(uid: 'b', email: 'b@example.com'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONCLUIR'), findsNothing);
+      expect(find.text('Início'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(provider.cancellations, 1);
+    },
+  );
+
+  testWidgets('recovers from initialization failure and exposes public forms', (
+    tester,
+  ) async {
+    final provider = FakeAuthDataProvider();
+    addTearDown(provider.close);
+    var attempts = 0;
+    await tester.pumpWidget(
+      MyApp(
+        initializeAuth: () async {
+          if (attempts++ == 0) throw StateError('Firebase indisponível');
+          return provider;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Inicializando o Firebase…'), findsNothing);
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+
+    provider.failure = const AuthFailure('E-mail ou senha inválidos.');
+    await _login(tester, 'a@example.com');
+    expect(find.text('E-mail ou senha inválidos.'), findsOneWidget);
+    expect(find.text('Início'), findsNothing);
+    provider.failure = null;
+
+    await tester.tap(find.text('Esqueci minha senha'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ENVIAR INSTRUÇÕES'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Se houver uma conta'), findsOneWidget);
+
+    await tester.tap(find.text('Voltar ao login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Criar conta'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'senha-de-teste');
+    await tester.enterText(find.byType(TextField).at(2), 'senha-de-teste');
+    await tester.tap(find.text('CADASTRAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Início'), findsOneWidget);
   });
 }

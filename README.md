@@ -13,7 +13,7 @@ Aplicativo desenvolvido na disciplina **SI700 — Programação para Dispositivo
 - Registrar treinos concluídos, filtrar o histórico por data e atualizar a marcação de conclusão.
 - Acompanhar o resumo semanal, a sequência de dias com treino e a distribuição por categoria.
 
-O botão **Entrar** abre o modo de demonstração sem validar credenciais. Planos e registros criados ficam em memória até sair da demonstração ou encerrar o aplicativo.
+O acesso às telas de treino usa Firebase Authentication por e-mail e senha. O app oferece cadastro, recuperação de senha e saída pelo Perfil. Planos e registros criados ficam em memória durante a sessão de uso.
 
 ## Tecnologias e arquitetura
 
@@ -22,7 +22,8 @@ O projeto usa **Flutter**, **Dart**, **Material 3** e **Streams do Dart** para p
 ```mermaid
 flowchart LR
     V["View<br/>Telas e interações"] --> B["BLoC<br/>Estado e regras do fluxo"]
-    B --> P["Data Provider<br/>Acesso aos dados em memória"]
+    B --> P["Data Provider<br/>Autenticação e dados em memória"]
+    P --> A["Firebase Authentication"]
 ```
 
 As telas encaminham ações aos BLoCs e exibem os estados que eles publicam. Os BLoCs coordenam os fluxos e delegam o acesso aos dados aos Providers. Os modelos Dart representam planos, sessões e dados de perfil.
@@ -46,18 +47,17 @@ As telas encaminham ações aos BLoCs e exibem os estados que eles publicam. Os 
 
 Instale o Git, o SDK do Flutter com Dart compatível com a restrição `^3.13.5` do projeto e a ferramenta de desenvolvimento Android, com JDK e Android SDK configurados. O ambiente de referência foi validado com Flutter **3.47.9** e Dart **3.13.7**. Use um emulador Android ou conecte um dispositivo com depuração USB.
 
-A branch `dev` reúne o fluxo refatorado descrito aqui.
+Use uma cópia que contenha os arquivos de configuração do Firebase descritos abaixo. A partir da raiz do repositório, execute:
 
 ```bash
-git clone --branch dev https://github.com/MiguelMagior/TrabalhoMuitoLegalDeMobile.git
-cd TrabalhoMuitoLegalDeMobile/si700a
+cd si700a
 flutter doctor -v
 flutter pub get --enforce-lockfile
 flutter devices
 flutter run
 ```
 
-Se houver mais de um dispositivo, use `flutter run -d <id-do-dispositivo>`. Na tela inicial, toque em **Entrar** para abrir a demonstração.
+Se houver mais de um dispositivo, use `flutter run -d <id-do-dispositivo>`. Na tela inicial, use **Criar conta** ou entre com uma conta existente do projeto. O SDK pode restaurar uma sessão ativa ao reabrir o app.
 
 ### Análise, testes e APK
 
@@ -73,7 +73,9 @@ Na raiz do repositório, o caminho do APK gerado é `si700a/build/app/outputs/fl
 
 ## Firebase
 
-A versão atual usa apenas os Providers locais e pode ser executada sem projeto Firebase ou credenciais. O [roadmap](docs/roadmap.md) prevê Firebase Authentication para acesso por conta, Cloud Firestore para persistência e Firestore Security Rules para isolar os dados por usuário. A [proposta de modelagem](docs/firestore-design.md) registra as coleções, consultas e regras planejadas.
+O Android está configurado para **SI700 Workout** (`si700-workout`), no Spark, com applicationId `com.si700a.si700a`. O app lê `si700a/lib/firebase_options.dart`, gerado pelo FlutterFire CLI. O Gradle processa `si700a/android/app/google-services.json`. Esses arquivos contêm a configuração pública do SDK cliente. Com eles presentes, a execução do app dispensa login no Firebase CLI.
+
+A configuração remota de e-mail e senha foi conferida. Consulte o [registro de validação](docs/project-status.md#validação-da-etapa-03) e o [roteiro manual para Android](docs/project-status.md#roteiro-de-validação-manual-em-android). Os treinos continuam em memória. A persistência e as regras de autorização por UID são previstas para o Firestore. [Modelagem Firestore](docs/firestore-design.md)
 
 ## Branches
 
