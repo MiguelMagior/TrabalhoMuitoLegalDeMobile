@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../bloc/goals_bloc.dart';
 import '../bloc/history_bloc.dart';
 import '../bloc/overview_bloc.dart';
 import '../bloc/plan_bloc.dart';
@@ -16,12 +17,14 @@ class MainNavigationScreen extends StatefulWidget {
     required this.history,
     required this.plans,
     required this.overview,
+    required this.goals,
     required this.onSignOut,
   });
 
   final HistoryBloc history;
   final PlanBloc plans;
   final OverviewBloc overview;
+  final GoalsBloc goals;
   final Future<void> Function()? onSignOut;
 
   @override
@@ -32,40 +35,108 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
   Widget _syncNotice() {
-    final states = {widget.overview.planSync, widget.overview.sessionSync};
+    final states = {
+      widget.overview.planSync,
+      widget.overview.sessionSync,
+      widget.overview.goalSync,
+    };
     final String message;
+    final IconData icon;
+    final Color foreground;
+    final Color background;
+    final Color borderColor;
+
     if (widget.overview.writeRejected) {
       message =
           'Uma alteração pendente foi recusada. Confira os dados atualizados.';
+      icon = Icons.error_outline_rounded;
+      foreground = AppTheme.accent;
+      background = AppTheme.accentSoft;
+      borderColor = AppTheme.accentBorder;
     } else if (states.contains(WorkoutSync.failed)) {
       message = 'Não foi possível carregar todos os dados.';
-    } else if (widget.overview.hasPendingWrites) {
-      message = 'Alterações aguardando sincronização.';
+      icon = Icons.cloud_off_rounded;
+      foreground = AppTheme.accent;
+      background = AppTheme.accentSoft;
+      borderColor = AppTheme.accentBorder;
     } else if (states.contains(WorkoutSync.loading)) {
       message = 'Carregando dados de treino…';
+      icon = Icons.hourglass_top_rounded;
+      foreground = AppTheme.textSecondary;
+      background = AppTheme.surfaceMuted;
+      borderColor = AppTheme.borderSubtle;
+    } else if (widget.overview.hasPendingWrites) {
+      message = 'Alterações aguardando sincronização.';
+      icon = Icons.sync_rounded;
+      foreground = AppTheme.textSecondary;
+      background = AppTheme.surfaceMuted;
+      borderColor = AppTheme.borderSubtle;
     } else if (states.contains(WorkoutSync.cached)) {
       message = 'Dados do cache. Confirmação do servidor pendente.';
+      icon = Icons.offline_bolt_outlined;
+      foreground = AppTheme.textSecondary;
+      background = AppTheme.surfaceMuted;
+      borderColor = AppTheme.borderSubtle;
     } else {
       message = 'Dados confirmados pelo servidor.';
+      icon = Icons.cloud_done_outlined;
+      foreground = const Color(0xFF15803D);
+      background = const Color(0xFFF0FDF4);
+      borderColor = const Color(0xFFBBF7D0);
     }
 
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor),
+        ),
         child: Column(
           children: [
-            Text(message, textAlign: TextAlign.center),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: foreground),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             if (states.contains(WorkoutSync.loading))
-              const LinearProgressIndicator(),
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppTheme.textSecondary,
+                  backgroundColor: AppTheme.borderSubtle,
+                ),
+              ),
             if (widget.overview.writeRejected)
               TextButton(
                 onPressed: widget.overview.dismissWriteRejection,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
                 child: const Text('Dispensar'),
               ),
             if (states.contains(WorkoutSync.failed))
               TextButton(
                 onPressed: widget.overview.retryReads,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
                 child: const Text('Tentar novamente'),
               ),
           ],
@@ -77,60 +148,81 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        children: [
-          StreamBuilder<void>(
-            stream: widget.overview.changes,
-            builder: (context, _) => _syncNotice(),
-          ),
-          Expanded(
-            child: IndexedStack(
-              index: _currentIndex,
-              children: [
-                HomeScreen(bloc: widget.overview),
-                InsertScreen(bloc: widget.plans),
-                RecordScreen(bloc: widget.history),
-                ProfileScreen(
-                  bloc: widget.overview,
-                  onSignOut: widget.onSignOut,
-                ),
-              ],
+      backgroundColor: AppTheme.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            StreamBuilder<void>(
+              stream: widget.overview.changes,
+              builder: (context, _) => _syncNotice(),
             ),
-          ),
-        ],
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: [
+                  HomeScreen(bloc: widget.overview),
+                  InsertScreen(bloc: widget.plans),
+                  RecordScreen(bloc: widget.history),
+                  ProfileScreen(
+                    bloc: widget.overview,
+                    plans: widget.plans,
+                    goals: widget.goals,
+                    onSignOut: widget.onSignOut,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: AppTheme.accent,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Início',
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          backgroundColor: Colors.white,
+          elevation: 0,
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: AppTheme.accent,
+          unselectedItemColor: AppTheme.textSecondary,
+          selectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline),
-            activeIcon: Icon(Icons.add_circle),
-            label: 'Inserir',
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            activeIcon: Icon(Icons.receipt_long),
-            label: 'Registros',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Perfil',
-          ),
-        ],
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home_rounded),
+              label: 'Início',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.add_circle_outline),
+              activeIcon: Icon(Icons.add_circle_rounded),
+              label: 'Inserir',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long_outlined),
+              activeIcon: Icon(Icons.receipt_long_rounded),
+              label: 'Registros',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person_rounded),
+              label: 'Perfil',
+            ),
+          ],
+        ),
       ),
     );
   }

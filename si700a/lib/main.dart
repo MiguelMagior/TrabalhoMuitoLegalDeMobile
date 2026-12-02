@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'bloc/auth_bloc.dart';
+import 'bloc/goals_bloc.dart';
 import 'bloc/history_bloc.dart';
 import 'bloc/overview_bloc.dart';
 import 'bloc/plan_bloc.dart';
@@ -106,7 +107,6 @@ class _AuthGateState extends State<_AuthGate> {
     initialData: _bloc.state,
     builder: (context, snapshot) {
       final state = snapshot.requireData;
-      // Cada sessão tem seu próprio Navigator, inclusive quando há treino aberto.
       return _app(
         key: ValueKey(state.sessionRevision),
         home: switch (state.session) {
@@ -182,9 +182,24 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
   late final _history = HistoryBloc(_provider);
   late final _plans = PlanBloc(_provider);
   late final _overview = OverviewBloc(_provider, null);
+  late final _goals = GoalsBloc(_provider, _overview);
+
+  @override
+  void didUpdateWidget(covariant _WorkoutArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.user.uid != oldWidget.user.uid ||
+        widget.user.displayName != oldWidget.user.displayName ||
+        widget.user.email != oldWidget.user.email) {
+      final provider = _provider;
+      if (provider is FirestoreWorkoutDataProvider) {
+        provider.updateUser(widget.user);
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _goals.dispose();
     _history.dispose();
     _plans.dispose();
     _overview.dispose();
@@ -228,6 +243,7 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
     history: _history,
     plans: _plans,
     overview: _overview,
+    goals: _goals,
     onSignOut: widget.busy || _waitingToSignOut ? null : _signOut,
   );
 }

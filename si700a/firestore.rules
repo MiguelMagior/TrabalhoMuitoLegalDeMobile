@@ -51,6 +51,13 @@ service cloud.firestore {
         && d.alarmEnabled is bool;
     }
 
+    function validGoal(d) {
+      return d.size() == 5
+        && text(d.title, 1, 80)
+        && d.metric in ['weeklySessions', 'weeklyMinutes', 'streakDays', 'totalSessions', 'targetWeight']
+        && d.target is int && d.target >= 1 && d.target <= 10000;
+    }
+
     function validSession(d) {
       let required = ['planId', 'title', 'category', 'startedAt', 'endedAt',
         'durationSeconds', 'completed', 'createdAt', 'updatedAt'];
@@ -63,6 +70,13 @@ service cloud.firestore {
         && duration.value(d.durationSeconds, 's') <= d.endedAt - d.startedAt;
     }
 
+    function validUserProfile(d) {
+      return d.keys().hasOnly(['weightKg', 'heightM', 'updatedAt'])
+        && (!('weightKg' in d) || (d.weightKg is number && d.weightKg >= 20 && d.weightKg <= 350))
+        && (!('heightM' in d) || (d.heightM is number && d.heightM >= 0.8 && d.heightM <= 2.5))
+        && d.updatedAt == request.time;
+    }
+
     function createdNow(d) {
       return d.createdAt == request.time && d.updatedAt == request.time;
     }
@@ -71,12 +85,25 @@ service cloud.firestore {
       return d.createdAt == resource.data.createdAt && d.updatedAt == request.time;
     }
 
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid) && validUserProfile(request.resource.data);
+    }
+
     match /users/{uid}/workoutPlans/{planId} {
       allow get, list, delete: if owner(uid);
       allow create: if owner(uid) && createdNow(request.resource.data)
         && validPlan(request.resource.data);
       allow update: if owner(uid) && updatedNow(request.resource.data)
         && validPlan(request.resource.data);
+    }
+
+    match /users/{uid}/goals/{goalId} {
+      allow get, list, delete: if owner(uid);
+      allow create: if owner(uid) && createdNow(request.resource.data)
+        && validGoal(request.resource.data);
+      allow update: if owner(uid) && updatedNow(request.resource.data)
+        && validGoal(request.resource.data);
     }
 
     match /users/{uid}/workoutSessions/{sessionId} {

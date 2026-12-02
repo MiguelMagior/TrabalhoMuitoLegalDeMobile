@@ -16,7 +16,6 @@ class RecordScreen extends StatefulWidget {
 }
 
 class _RecordScreenState extends State<RecordScreen> {
-  // Função para abrir o calendário
   Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -35,10 +34,8 @@ class _RecordScreenState extends State<RecordScreen> {
     if (mounted && picked != null) widget.bloc.filter(picked);
   }
 
-  // Exibe a mensagem flutuante na tela (SnackBar)
   void _showStatusMessage(String title, bool isCompleted) {
-    ScaffoldMessenger.of(context)
-        .clearSnackBars(); // Limpa mensagens anteriores
+    ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -48,7 +45,7 @@ class _RecordScreenState extends State<RecordScreen> {
         ),
         duration: const Duration(seconds: 2),
         backgroundColor: isCompleted
-            ? Colors.green.shade700
+            ? AppTheme.accentDark
             : AppTheme.primaryAction,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -129,46 +126,61 @@ class _RecordScreenState extends State<RecordScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('HISTÓRICO', style: AppTheme.title),
-                        IconButton(
-                          onPressed: () => _selectDate(context),
-                          icon: const Icon(
-                            Icons.calendar_month_rounded,
-                            size: 28,
-                            color: AppTheme.primaryAction,
+                        Container(
+                          decoration: AppTheme.innerTile,
+                          child: IconButton(
+                            onPressed: () => _selectDate(context),
+                            icon: const Icon(
+                              Icons.calendar_month_rounded,
+                              size: 24,
+                              color: AppTheme.primaryAction,
+                            ),
+                            tooltip: 'Filtrar por data',
                           ),
-                          tooltip: 'Filtrar por data',
                         ),
                       ],
                     ),
                     if (selectedDate != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Text(
-                            'Filtro: ${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey.shade700,
-                              fontWeight: FontWeight.w500,
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accentSoft,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppTheme.accentBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Filtro: ${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.accent,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () => widget.bloc.filter(null),
-                            child: const Icon(
-                              Icons.close,
-                              size: 18,
-                              color: AppTheme.accent,
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () => widget.bloc.filter(null),
+                              child: const Icon(
+                                Icons.close,
+                                size: 17,
+                                color: AppTheme.accent,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // --- LISTA ROLÁVEL COM CHECKBOX ---
               Expanded(
@@ -182,7 +194,7 @@ class _RecordScreenState extends State<RecordScreen> {
                               : 'Nenhum registro disponível nos dados locais.',
                           style: const TextStyle(
                             fontSize: 15,
-                            color: Colors.grey,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       )
@@ -199,18 +211,22 @@ class _RecordScreenState extends State<RecordScreen> {
                             margin: const EdgeInsets.only(bottom: 12.0),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16.0,
-                              vertical: 12.0,
+                              vertical: 14.0,
                             ),
                             decoration: AppTheme.card,
                             child: Row(
                               children: [
                                 if (!item.isRest) ...[
-                                  Image.asset(
-                                    'assets/workouts/${item.category.name}.png',
-                                    width: 36,
-                                    height: 36,
-                                    semanticLabel: workoutCategoryLabel(
-                                      item.category,
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: AppTheme.innerTile,
+                                    child: Image.asset(
+                                      'assets/workouts/${item.category.name}.png',
+                                      width: 32,
+                                      height: 32,
+                                      semanticLabel: workoutCategoryLabel(
+                                        item.category,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -223,28 +239,32 @@ class _RecordScreenState extends State<RecordScreen> {
                                       Text(
                                         'Dia $formattedDate',
                                         style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppTheme.primaryAction,
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: 6),
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
+                                          horizontal: 10,
+                                          vertical: 5,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.grey.shade300,
+                                          color: AppTheme.surfaceMuted,
                                           borderRadius: BorderRadius.circular(
                                             8,
+                                          ),
+                                          border: Border.all(
+                                            color: AppTheme.borderSubtle,
                                           ),
                                         ),
                                         child: Text(
                                           item.title,
                                           style: const TextStyle(
-                                            fontSize: 15,
+                                            fontSize: 14,
                                             color: AppTheme.primaryAction,
-                                            fontWeight: FontWeight.w500,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ),
@@ -253,15 +273,14 @@ class _RecordScreenState extends State<RecordScreen> {
                                 ),
                                 const SizedBox(width: 8),
 
-                                // Checkbox Interativo
                                 Transform.scale(
-                                  scale: 1.2, // Aumenta levemente o tamanho do checkbox
+                                  scale: 1.15,
                                   child: Checkbox(
                                     value: item.completed,
-                                    activeColor: AppTheme.primaryAction,
+                                    activeColor: AppTheme.accent,
                                     checkColor: Colors.white,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(5),
                                     ),
                                     onChanged: widget.bloc.writing(item.id)
                                         ? null
@@ -293,7 +312,10 @@ class _RecordScreenState extends State<RecordScreen> {
                                   onPressed: widget.bloc.writing(item.id)
                                       ? null
                                       : () => _confirmDelete(item),
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: AppTheme.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),

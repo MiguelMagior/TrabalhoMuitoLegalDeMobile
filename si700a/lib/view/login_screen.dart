@@ -74,12 +74,15 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = widget.auth;
     final message = auth.error ?? auth.notice;
+    final hasError = auth.error != null;
+
     return PopScope(
       canPop: _form == _AuthForm.login,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _form != _AuthForm.login) _show(_AuthForm.login);
       },
       child: Scaffold(
+        backgroundColor: AppTheme.background,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
@@ -90,80 +93,126 @@ class _LoginScreenState extends State<LoginScreen> {
                       (constraints.maxHeight - AppTheme.authPadding.vertical)
                           .clamp(0.0, double.infinity),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      _form.title,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.authTitle,
-                    ),
-                    const SizedBox(height: 32),
-                    TextField(
-                      controller: _email,
-                      enabled: !auth.busy,
-                      keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
-                      decoration: AppTheme.authField(
-                        'E-MAIL',
-                        Icons.email_outlined,
-                      ),
-                    ),
-                    if (_form != _AuthForm.reset) ...[
-                      const SizedBox(height: 16),
-                      _passwordField(_password, 'SENHA'),
-                    ],
-                    if (_form == _AuthForm.register) ...[
-                      const SizedBox(height: 16),
-                      _passwordField(_confirmation, 'CONFIRME A SENHA'),
-                    ],
-                    const SizedBox(height: 16),
-                    if (auth.busy) const LinearProgressIndicator(),
-                    if (message != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            message,
-                            textAlign: TextAlign.center,
-                            style: auth.error == null
-                                ? null
-                                : TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
+                child: Center(
+                  child: Container(
+                    width: double.infinity,
+                    padding: AppTheme.cardPadding,
+                    decoration: AppTheme.card,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.accentSoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.fitness_center_rounded,
+                            color: AppTheme.accent,
+                            size: 28,
                           ),
                         ),
-                      ),
-                    ElevatedButton(
-                      onPressed: auth.busy ? null : _submit,
-                      style: AppTheme.loginButton,
-                      child: Text(
-                        _form.action,
-                        style: const TextStyle(fontSize: 16),
-                      ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _form.title,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.authTitle,
+                        ),
+                        const SizedBox(height: 24),
+                        TextField(
+                          controller: _email,
+                          enabled: !auth.busy,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          decoration: AppTheme.authField(
+                            'E-MAIL',
+                            Icons.email_outlined,
+                          ),
+                        ),
+                        if (_form != _AuthForm.reset) ...[
+                          const SizedBox(height: 14),
+                          _passwordField(_password, 'SENHA'),
+                        ],
+                        if (_form == _AuthForm.register) ...[
+                          const SizedBox(height: 14),
+                          _passwordField(_confirmation, 'CONFIRME A SENHA'),
+                        ],
+                        const SizedBox(height: 18),
+                        if (auth.busy)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 14),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(4),
+                              ),
+                              child: LinearProgressIndicator(),
+                            ),
+                          ),
+                        if (message != null)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hasError
+                                  ? AppTheme.accentSoft
+                                  : AppTheme.positiveSoft,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: hasError
+                                    ? AppTheme.accent.withValues(alpha: 0.3)
+                                    : AppTheme.positive.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                message,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: hasError
+                                      ? AppTheme.accent
+                                      : AppTheme.positiveDark,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ElevatedButton(
+                          onPressed: auth.busy ? null : _submit,
+                          style: AppTheme.loginButton,
+                          child: Text(_form.action),
+                        ),
+                        const SizedBox(height: 8),
+                        if (_form == _AuthForm.login) ...[
+                          TextButton(
+                            onPressed: auth.busy
+                                ? null
+                                : () => _show(_AuthForm.register),
+                            child: const Text('Criar conta'),
+                          ),
+                          TextButton(
+                            onPressed: auth.busy
+                                ? null
+                                : () => _show(_AuthForm.reset),
+                            child: const Text('Esqueci minha senha'),
+                          ),
+                        ] else
+                          TextButton(
+                            onPressed: auth.busy
+                                ? null
+                                : () => _show(_AuthForm.login),
+                            child: const Text('Voltar ao login'),
+                          ),
+                      ],
                     ),
-                    if (_form == _AuthForm.login) ...[
-                      TextButton(
-                        onPressed: auth.busy
-                            ? null
-                            : () => _show(_AuthForm.register),
-                        child: const Text('Criar conta'),
-                      ),
-                      TextButton(
-                        onPressed: auth.busy
-                            ? null
-                            : () => _show(_AuthForm.reset),
-                        child: const Text('Esqueci minha senha'),
-                      ),
-                    ] else
-                      TextButton(
-                        onPressed: auth.busy
-                            ? null
-                            : () => _show(_AuthForm.login),
-                        child: const Text('Voltar ao login'),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),

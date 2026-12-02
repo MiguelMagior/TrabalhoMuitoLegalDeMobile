@@ -63,7 +63,7 @@ class _InsertScreenState extends State<InsertScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: result == PlanSaveResult.saved
-            ? Colors.green.shade700
+            ? AppTheme.accentDark
             : null,
         behavior: SnackBarBehavior.floating,
       ),
@@ -115,7 +115,7 @@ class _InsertScreenState extends State<InsertScreen> {
     final editingId = bloc.editingId;
     final exists = savedPlans.any((plan) => plan.id == editingId);
     return Scaffold(
-      backgroundColor: AppTheme.background, // Fundo padrão das outras telas
+      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppTheme.pagePadding,
@@ -132,49 +132,60 @@ class _InsertScreenState extends State<InsertScreen> {
                   children: [
                     const Text('CADASTRAR TREINO', style: AppTheme.title),
                     const SizedBox(height: AppTheme.sectionSpacing),
-                    if (savedPlans.isNotEmpty)
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: exists ? editingId : '',
-                        onChanged: bloc.saving
-                            ? null
-                            : (id) {
-                                _edit(
-                                  savedPlans
-                                      .where((plan) => plan.id == id)
-                                      .firstOrNull,
-                                );
-                              },
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('Novo treino'),
-                          ),
-                          for (final plan in savedPlans)
-                            DropdownMenuItem(
-                              value: plan.id,
-                              child: Text(
-                                plan.name,
-                                overflow: TextOverflow.ellipsis,
+                    if (savedPlans.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: AppTheme.innerTile,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            isExpanded: true,
+                            value: exists ? editingId : '',
+                            onChanged: bloc.saving
+                                ? null
+                                : (id) {
+                                    _edit(
+                                      savedPlans
+                                          .where((plan) => plan.id == id)
+                                          .firstOrNull,
+                                    );
+                                  },
+                            items: [
+                              const DropdownMenuItem(
+                                value: '',
+                                child: Text('Novo treino'),
                               ),
-                            ),
-                        ],
+                              for (final plan in savedPlans)
+                                DropdownMenuItem(
+                                  value: plan.id,
+                                  child: Text(
+                                    plan.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
+                      const SizedBox(height: 8),
+                    ],
 
                     if (editingId != null)
-                      TextButton.icon(
-                        onPressed: bloc.saving
-                            ? null
-                            : () {
-                                if (exists) {
-                                  _confirmDelete(editingId);
-                                } else {
-                                  _edit(null);
-                                }
-                              },
-                        icon: Icon(exists ? Icons.delete_outline : Icons.add),
-                        label: Text(
-                          exists ? 'Excluir plano' : 'Novo formulário',
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TextButton.icon(
+                          onPressed: bloc.saving
+                              ? null
+                              : () {
+                                  if (exists) {
+                                    _confirmDelete(editingId);
+                                  } else {
+                                    _edit(null);
+                                  }
+                                },
+                          icon: Icon(exists ? Icons.delete_outline : Icons.add),
+                          label: Text(
+                            exists ? 'Excluir plano' : 'Novo formulário',
+                          ),
                         ),
                       ),
 
@@ -182,12 +193,14 @@ class _InsertScreenState extends State<InsertScreen> {
                     Row(
                       children: [
                         const SizedBox(
-                          width: 100,
+                          width: 96,
                           child: Text(
                             'NOME',
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: AppTheme.textSecondary,
                             ),
                           ),
                         ),
@@ -199,28 +212,27 @@ class _InsertScreenState extends State<InsertScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     // Campo CATEGORIA
                     Row(
                       children: [
                         const SizedBox(
-                          width: 100,
+                          width: 96,
                           child: Text(
                             'CATEGORIA',
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: AppTheme.textSecondary,
                             ),
                           ),
                         ),
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: AppTheme.innerTile,
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<WorkoutCategory>(
                                 value: bloc.category,
@@ -243,17 +255,19 @@ class _InsertScreenState extends State<InsertScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
                     // AGENDAR - DIA DA SEMANA
                     const Text(
                       'AGENDAR - DIA DA SEMANA',
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: AppTheme.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -265,27 +279,39 @@ class _InsertScreenState extends State<InsertScreen> {
                           child: Column(
                             children: [
                               Container(
-                                width: 32,
-                                height: 32,
+                                width: 34,
+                                height: 34,
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? AppTheme.positive
-                                      : Colors.transparent,
+                                      ? AppTheme.accent
+                                      : AppTheme.surfaceMuted,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: isSelected
-                                        ? Colors.transparent
-                                        : Colors.grey.shade600,
-                                    width: 2.5,
+                                        ? AppTheme.accent
+                                        : AppTheme.borderSubtle,
+                                    width: 2,
                                   ),
                                 ),
+                                child: isSelected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      )
+                                    : null,
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 workoutWeekdayLabels[index],
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
                                 ),
                               ),
                             ],
@@ -293,25 +319,44 @@ class _InsertScreenState extends State<InsertScreen> {
                         );
                       }),
                     ),
-                    const SizedBox(height: AppTheme.sectionSpacing),
+                    const SizedBox(height: 18),
 
                     // ALARME?
-                    Row(
-                      children: [
-                        const Text(
-                          'ALARME?',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      decoration: AppTheme.innerTile,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.alarm_rounded,
+                                size: 20,
+                                color: AppTheme.accent,
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'ALARME?',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primaryAction,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Switch(
-                          value: bloc.alarmEnabled,
-                          activeThumbColor: AppTheme.positive,
-                          onChanged: bloc.setAlarm,
-                        ),
-                      ],
+                          Switch(
+                            value: bloc.alarmEnabled,
+                            activeThumbColor: AppTheme.accent,
+                            activeTrackColor: AppTheme.accentBorder,
+                            onChanged: bloc.setAlarm,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -330,13 +375,14 @@ class _InsertScreenState extends State<InsertScreen> {
                     const Text(
                       'ETAPAS',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                        color: AppTheme.primaryAction,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Lista de Etapas
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -345,18 +391,27 @@ class _InsertScreenState extends State<InsertScreen> {
                         final fields = _etapas[index];
                         return Padding(
                           key: ObjectKey(fields),
-                          padding: const EdgeInsets.only(bottom: 12.0),
+                          padding: const EdgeInsets.only(bottom: 10.0),
                           child: Row(
                             children: [
-                              Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                              Container(
+                                width: 26,
+                                height: 26,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  color: AppTheme.primaryAction,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${index + 1}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              // Campo Descrição do Exercício
+                              const SizedBox(width: 10),
                               Expanded(
                                 flex: 3,
                                 child: TextField(
@@ -365,22 +420,21 @@ class _InsertScreenState extends State<InsertScreen> {
                                     'Exercício',
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
-                                      vertical: 8,
+                                      vertical: 10,
                                     ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              // Campo Detalhes (Reps/Peso)
                               Expanded(
-                                flex: 1,
+                                flex: 2,
                                 child: TextField(
                                   controller: fields.detail,
                                   decoration: AppTheme.formField(
                                     'Qtd/Tempo',
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 8,
+                                      horizontal: 10,
+                                      vertical: 10,
                                     ),
                                   ),
                                 ),
@@ -401,18 +455,21 @@ class _InsertScreenState extends State<InsertScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
 
-                    // Botão Adicionar Etapa (+)
                     Center(
-                      child: IconButton(
+                      child: OutlinedButton.icon(
                         onPressed: () =>
                             setState(() => _etapas.add(_StepFields())),
-                        iconSize: 36,
-                        icon: const Icon(
-                          Icons.add_circle_outline,
-                          color: AppTheme.primaryAction,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.accent,
+                          side: const BorderSide(color: AppTheme.accentBorder),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text('Adicionar etapa'),
                       ),
                     ),
                   ],
@@ -432,7 +489,8 @@ class _InsertScreenState extends State<InsertScreen> {
                     bloc.saving ? 'Aguardando confirmação…' : 'Salvar Treino',
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
