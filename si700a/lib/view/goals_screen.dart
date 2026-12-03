@@ -115,6 +115,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return StreamBuilder<void>(
       stream: widget.bloc.changes,
       builder: (context, _) {
@@ -124,10 +125,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
         return Scaffold(
           backgroundColor: AppTheme.background,
           appBar: AppBar(
-            title: const Text(
-              'Minhas Metas',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+            title: const Text('Minhas Metas'),
             bottom: const PreferredSize(
               preferredSize: Size.fromHeight(1),
               child: Divider(height: 1),
@@ -163,6 +161,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
                         const SizedBox(height: 14),
                         TextField(
                           controller: _titleController,
+                          textCapitalization: TextCapitalization.sentences,
+                          style: TextStyle(color: AppTheme.primaryAction),
                           decoration: AppTheme.formField(
                             widget.bloc.metric == GoalMetric.targetWeight
                                 ? 'Ex: Chegar aos 75 kg'
@@ -183,6 +183,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                   child: DropdownButton<GoalMetric>(
                                     value: widget.bloc.metric,
                                     isExpanded: true,
+                                    dropdownColor: AppTheme.surface,
+                                    icon: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      color: AppTheme.primaryAction,
+                                    ),
                                     items: [
                                       for (final m in GoalMetric.values)
                                         DropdownMenuItem(
@@ -190,6 +195,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                           child: Text(
                                             _metricLabel(m),
                                             overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.primaryAction,
+                                            ),
                                           ),
                                         ),
                                     ],
@@ -208,6 +217,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                               child: TextField(
                                 controller: _targetController,
                                 keyboardType: TextInputType.number,
+                                style: TextStyle(color: AppTheme.primaryAction),
                                 decoration: AppTheme.formField(
                                   widget.bloc.metric == GoalMetric.targetWeight
                                       ? 'Ex: 75'
@@ -226,10 +236,6 @@ class _GoalsScreenState extends State<GoalsScreen> {
                             style: AppTheme.saveButton,
                             child: Text(
                               editing ? 'Atualizar Meta' : 'Adicionar Meta',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
                             ),
                           ),
                         ),
@@ -242,7 +248,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                       width: double.infinity,
                       padding: AppTheme.cardPadding,
                       decoration: AppTheme.card,
-                      child: const Text(
+                      child: Text(
                         'Nenhuma meta cadastrada. Crie uma acima para acompanhar seu progresso.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppTheme.textSecondary),
@@ -254,7 +260,25 @@ class _GoalsScreenState extends State<GoalsScreen> {
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: AppTheme.cardPadding,
-                        decoration: AppTheme.card,
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: entry.completed
+                                ? AppTheme.accentBorder
+                                : AppTheme.borderSubtle,
+                            width: entry.completed ? 1.5 : 1,
+                          ),
+                          boxShadow: AppTheme.isDark
+                              ? const []
+                              : const [
+                                  BoxShadow(
+                                    color: Color(0x0809090B),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -263,7 +287,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                 Expanded(
                                   child: Text(
                                     entry.goal.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       color: AppTheme.primaryAction,
@@ -272,8 +296,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                 ),
                                 IconButton(
                                   tooltip: 'Editar meta',
+                                  visualDensity: VisualDensity.compact,
                                   onPressed: () => _startEdit(entry.goal),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.edit_outlined,
                                     size: 20,
                                     color: AppTheme.textSecondary,
@@ -281,25 +306,45 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                 ),
                                 IconButton(
                                   tooltip: 'Excluir meta',
+                                  visualDensity: VisualDensity.compact,
                                   onPressed: () => _confirmDelete(entry.goal),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
                                     size: 20,
                                     color: AppTheme.textSecondary,
                                   ),
                                 ),
                               ],
                             ),
-                            Text(
-                              entry.progressText ??
-                                  '${_metricLabel(entry.goal.metric)}: ${entry.current}/${entry.goal.target} ${_metricUnit(entry.goal.metric)}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: entry.completed
-                                    ? AppTheme.accent
-                                    : AppTheme.textSecondary,
-                              ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    entry.progressText ??
+                                        '${_metricLabel(entry.goal.metric)}: ${entry.current}/${entry.goal.target} ${_metricUnit(entry.goal.metric)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: entry.completed
+                                          ? AppTheme.accent
+                                          : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${(entry.ratio.clamp(0.0, 1.0) * 100).round()}%',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: entry.completed
+                                        ? AppTheme.accent
+                                        : AppTheme.primaryAction,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 10),
                             ClipRRect(
@@ -308,7 +353,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                 value: entry.ratio,
                                 minHeight: 8,
                                 backgroundColor: AppTheme.surfaceMuted,
-                                valueColor: const AlwaysStoppedAnimation(
+                                valueColor: AlwaysStoppedAnimation(
                                   AppTheme.accent,
                                 ),
                               ),

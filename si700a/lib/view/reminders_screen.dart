@@ -17,6 +17,7 @@ class RemindersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return StreamBuilder<void>(
       stream: plansBloc.changes,
       builder: (context, _) {
@@ -26,10 +27,7 @@ class RemindersScreen extends StatelessWidget {
         return Scaffold(
           backgroundColor: AppTheme.background,
           appBar: AppBar(
-            title: const Text(
-              'Lembretes de Treino',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+            title: const Text('Lembretes de Treino'),
             bottom: const PreferredSize(
               preferredSize: Size.fromHeight(1),
               child: Divider(height: 1),
@@ -48,12 +46,13 @@ class RemindersScreen extends StatelessWidget {
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
                             color: AppTheme.accentSoft,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppTheme.accentBorder),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.notifications_active_outlined,
                             color: AppTheme.accent,
                           ),
@@ -63,20 +62,13 @@ class RemindersScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'HOJE',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
+                              Text('HOJE', style: AppTheme.sectionLabel),
+                              const SizedBox(height: 3),
                               Text(
                                 activeToday.isEmpty
                                     ? 'Nenhum lembrete ativo para hoje.'
                                     : '${activeToday.length} treino(s) com lembrete hoje: ${activeToday.map((p) => p.name).join(', ')}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.primaryAction,
@@ -94,7 +86,7 @@ class RemindersScreen extends StatelessWidget {
                       width: double.infinity,
                       padding: AppTheme.cardPadding,
                       decoration: AppTheme.card,
-                      child: const Text(
+                      child: Text(
                         'Cadastre um plano na aba Inserir para configurar dias e lembretes.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppTheme.textSecondary),
@@ -106,7 +98,24 @@ class RemindersScreen extends StatelessWidget {
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: AppTheme.cardPadding,
-                        decoration: AppTheme.card,
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: plan.alarmEnabled
+                                ? AppTheme.accentBorder
+                                : AppTheme.borderSubtle,
+                          ),
+                          boxShadow: AppTheme.isDark
+                              ? const []
+                              : const [
+                                  BoxShadow(
+                                    color: Color(0x0809090B),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -115,7 +124,7 @@ class RemindersScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     plan.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       color: AppTheme.primaryAction,
@@ -132,7 +141,7 @@ class RemindersScreen extends StatelessWidget {
                                                 ],
                                               )
                                               .join(' • '),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: AppTheme.textSecondary,
@@ -143,8 +152,6 @@ class RemindersScreen extends StatelessWidget {
                             ),
                             Switch(
                               value: plan.alarmEnabled,
-                              activeThumbColor: AppTheme.accent,
-                              activeTrackColor: AppTheme.accentBorder,
                               onChanged: plansBloc.saving
                                   ? null
                                   : (value) async {

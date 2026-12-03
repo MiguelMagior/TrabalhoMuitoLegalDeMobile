@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_theme.dart';
 import '../bloc/training_bloc.dart';
+import '../config/app_theme.dart';
 
 class TrainingScreen extends StatefulWidget {
   const TrainingScreen({super.key, required this.createBloc});
@@ -52,7 +52,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
         content: Row(
           children: [
             Icon(
-              confirmed ? Icons.check_circle : Icons.schedule,
+              confirmed ? Icons.check_circle_rounded : Icons.schedule_rounded,
               color: Colors.white,
             ),
             const SizedBox(width: 12),
@@ -62,8 +62,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     ? 'TREINO REGISTRADO!'
                     : 'Treino salvo no dispositivo. Sincronização pendente.',
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
                   color: Colors.white,
                 ),
               ),
@@ -72,31 +72,40 @@ class _TrainingScreenState extends State<TrainingScreen> {
         ),
         backgroundColor: confirmed
             ? AppTheme.accentDark
-            : AppTheme.primaryAction,
+            : (AppTheme.isDark
+                  ? AppTheme.surfaceMuted
+                  : AppTheme.primaryAction),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<void>(
-    stream: _bloc.changes,
-    builder: (context, snapshot) => _buildTraining(),
-  );
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    return StreamBuilder<void>(
+      stream: _bloc.changes,
+      builder: (context, snapshot) => _buildTraining(),
+    );
+  }
 
   Widget _buildTraining() {
     final startTime = _bloc.startedAt;
     final todayFormatted =
         '${startTime.day.toString().padLeft(2, '0')}/${startTime.month.toString().padLeft(2, '0')}/${startTime.year}';
+    final totalSteps = _bloc.plan.steps.length;
+    var completedSteps = 0;
+    for (var i = 0; i < totalSteps; i++) {
+      if (_bloc.isChecked(i)) completedSteps++;
+    }
+    final stepProgress = totalSteps == 0 ? 0.0 : completedSteps / totalSteps;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text(
-          'Treino em Andamento',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          _bloc.plan.name.isEmpty ? 'Treino em Andamento' : _bloc.plan.name,
         ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -109,64 +118,121 @@ class _TrainingScreenState extends State<TrainingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // --- CARD 1: PAINEL DO CRONÓMETRO E HORÁRIOS ---
+              // --- CARD 1: PAINEL DO CRONÔMETRO E HORÁRIOS ---
               Container(
                 width: double.infinity,
                 padding: AppTheme.cardPadding,
                 decoration: AppTheme.card,
                 child: Column(
                   children: [
-                    const Text(
-                      'FINALIZAR TREINO',
-                      style: AppTheme.title,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Dia $todayFormatted',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: AppTheme.textSecondary,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Dia $todayFormatted',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _bloc.isRunning
+                                ? AppTheme.accentSoft
+                                : AppTheme.surfaceMuted,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _bloc.isRunning
+                                  ? AppTheme.accentBorder
+                                  : AppTheme.borderSubtle,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: _bloc.isRunning
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _bloc.isRunning ? 'EM ANDAMENTO' : 'PAUSADO',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: _bloc.isRunning
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
 
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
                       decoration: AppTheme.innerTile,
                       child: Center(
                         child: Text(
                           _formatDuration(_bloc.elapsed.inSeconds),
-                          style: const TextStyle(
-                            fontSize: 40,
+                          style: TextStyle(
+                            fontSize: 42,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 2.0,
                             color: AppTheme.primaryAction,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 14),
 
-                    ElevatedButton.icon(
-                      onPressed: _bloc.toggleTimer,
-                      icon: Icon(
-                        _bloc.isRunning ? Icons.pause : Icons.play_arrow,
-                      ),
-                      label: Text(_bloc.isRunning ? 'Pausar' : 'Retomar'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _bloc.isRunning
-                            ? AppTheme.primaryAction
-                            : AppTheme.accent,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 12,
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: _bloc.toggleTimer,
+                        icon: Icon(
+                          _bloc.isRunning
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        label: Text(
+                          _bloc.isRunning
+                              ? 'Pausar Cronômetro'
+                              : 'Retomar Cronômetro',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _bloc.isRunning
+                              ? (AppTheme.isDark
+                                    ? AppTheme.surfaceMuted
+                                    : AppTheme.primaryAction)
+                              : AppTheme.accent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          side: _bloc.isRunning && AppTheme.isDark
+                              ? BorderSide(color: AppTheme.borderSubtle)
+                              : null,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),
@@ -178,16 +244,16 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.access_time_rounded,
-                          size: 18,
+                          size: 17,
                           color: AppTheme.textSecondary,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           'Hora de Início: ${_formatTime(startTime)}',
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: TextStyle(
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.primaryAction,
                           ),
@@ -208,16 +274,35 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'ETAPAS',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                        color: AppTheme.primaryAction,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('ETAPAS', style: AppTheme.title),
+                        Text(
+                          '$completedSteps/$totalSteps concluídas',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: completedSteps == totalSteps && totalSteps > 0
+                                ? AppTheme.accent
+                                : AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: stepProgress,
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceMuted,
+                        valueColor: AlwaysStoppedAnimation(
+                          AppTheme.accent,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
 
                     ListView.builder(
                       shrinkWrap: true,
@@ -227,7 +312,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
                         final etapa = _bloc.plan.steps[index];
                         final checked = _bloc.isChecked(index);
 
-                        return Container(
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
                           margin: const EdgeInsets.only(bottom: 10.0),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -247,21 +333,28 @@ class _TrainingScreenState extends State<TrainingScreen> {
                           child: Row(
                             children: [
                               Container(
-                                width: 26,
-                                height: 26,
+                                width: 28,
+                                height: 28,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: checked
                                       ? AppTheme.accent
-                                      : AppTheme.primaryAction,
+                                      : (AppTheme.isDark
+                                            ? AppTheme.surface
+                                            : AppTheme.primaryAction),
                                   shape: BoxShape.circle,
+                                  border: !checked && AppTheme.isDark
+                                      ? Border.all(color: AppTheme.borderSubtle)
+                                      : null,
                                 ),
                                 child: Text(
                                   '${index + 1}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    color: !checked && AppTheme.isDark
+                                        ? AppTheme.primaryAction
+                                        : Colors.white,
                                   ),
                                 ),
                               ),
@@ -286,7 +379,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                                     if (etapa.detail.isNotEmpty)
                                       Text(
                                         etapa.detail,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           color: AppTheme.textSecondary,
                                         ),
@@ -295,14 +388,9 @@ class _TrainingScreenState extends State<TrainingScreen> {
                                 ),
                               ),
                               Transform.scale(
-                                scale: 1.15,
+                                scale: 1.12,
                                 child: Checkbox(
                                   value: checked,
-                                  activeColor: AppTheme.accent,
-                                  checkColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
                                   onChanged: (value) {
                                     if (value != null) {
                                       _bloc.setStepChecked(index, value);
@@ -319,7 +407,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
               // --- BOTÃO CONCLUIR ---
               SizedBox(
@@ -338,7 +426,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                   child: Text(
                     _bloc.saving ? 'AGUARDANDO CONFIRMAÇÃO…' : 'CONCLUIR',
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 16,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.0,
                     ),

@@ -8,8 +8,8 @@ import '../config/app_theme.dart';
 import '../provider/workout_data_provider.dart' show WorkoutSync;
 import 'home_screen.dart';
 import 'insert_screen.dart';
-import 'record_screen.dart';
 import 'profile_screen.dart';
+import 'record_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({
@@ -80,13 +80,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     } else {
       message = 'Dados confirmados pelo servidor.';
       icon = Icons.cloud_done_outlined;
-      foreground = const Color(0xFF15803D);
-      background = const Color(0xFFF0FDF4);
-      borderColor = const Color(0xFFBBF7D0);
+      foreground = AppTheme.positiveDark;
+      background = AppTheme.positiveSoft;
+      borderColor = AppTheme.positiveBorder;
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
@@ -95,6 +95,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           border: Border.all(color: borderColor),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -106,38 +107,52 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     message,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: foreground,
                     ),
                   ),
                 ),
+                if (widget.overview.writeRejected) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: widget.overview.dismissWriteRejection,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Dispensar', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+                if (states.contains(WorkoutSync.failed)) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: widget.overview.retryReads,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Tentar novamente',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ],
             ),
             if (states.contains(WorkoutSync.loading))
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: LinearProgressIndicator(
-                  minHeight: 2,
-                  color: AppTheme.textSecondary,
-                  backgroundColor: AppTheme.borderSubtle,
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppTheme.accent,
+                    backgroundColor: AppTheme.borderSubtle,
+                  ),
                 ),
-              ),
-            if (widget.overview.writeRejected)
-              TextButton(
-                onPressed: widget.overview.dismissWriteRejection,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Dispensar'),
-              ),
-            if (states.contains(WorkoutSync.failed))
-              TextButton(
-                onPressed: widget.overview.retryReads,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Tentar novamente'),
               ),
           ],
         ),
@@ -145,8 +160,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
+  Widget _navIcon(IconData icon, {required bool active}) {
+    if (!active) return Icon(icon);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppTheme.accentSoft,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Icon(icon, color: AppTheme.accent),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
@@ -177,8 +205,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ),
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
           border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
+          boxShadow: AppTheme.isDark
+              ? const []
+              : const [
+                  BoxShadow(
+                    color: Color(0x0809090B),
+                    blurRadius: 12,
+                    offset: Offset(0, -2),
+                  ),
+                ],
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
@@ -187,38 +225,38 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               _currentIndex = index;
             });
           },
-          backgroundColor: Colors.white,
+          backgroundColor: AppTheme.surface,
           elevation: 0,
           type: BottomNavigationBarType.fixed,
           selectedItemColor: AppTheme.accent,
           unselectedItemColor: AppTheme.textSecondary,
           selectedLabelStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
           ),
           unselectedLabelStyle: const TextStyle(
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: FontWeight.w500,
           ),
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
+              icon: _navIcon(Icons.home_outlined, active: false),
+              activeIcon: _navIcon(Icons.home_rounded, active: true),
               label: 'Início',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.add_circle_outline),
-              activeIcon: Icon(Icons.add_circle_rounded),
+              icon: _navIcon(Icons.add_circle_outline, active: false),
+              activeIcon: _navIcon(Icons.add_circle_rounded, active: true),
               label: 'Inserir',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long_rounded),
+              icon: _navIcon(Icons.receipt_long_outlined, active: false),
+              activeIcon: _navIcon(Icons.receipt_long_rounded, active: true),
               label: 'Registros',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person_rounded),
+              icon: _navIcon(Icons.person_outline, active: false),
+              activeIcon: _navIcon(Icons.person_rounded, active: true),
               label: 'Perfil',
             ),
           ],

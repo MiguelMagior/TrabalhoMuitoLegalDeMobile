@@ -10,8 +10,8 @@ import 'bloc/plan_bloc.dart';
 import 'config/app_theme.dart';
 import 'model/auth_user.dart';
 import 'provider/auth_data_provider.dart';
-import 'provider/workout_data_provider.dart';
 import 'provider/firestore_workout_data_provider.dart';
+import 'provider/workout_data_provider.dart';
 import 'view/login_screen.dart';
 import 'view/navigation_screen.dart';
 
@@ -34,8 +34,27 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late var _initialization = Future.sync(widget.initializeAuth);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (AppTheme.mode.value == ThemeMode.system && mounted) {
+      setState(() {});
+    }
+  }
 
   void _retry() {
     setState(() {
@@ -68,12 +87,17 @@ class _MyAppState extends State<MyApp> {
   );
 }
 
-MaterialApp _app({Key? key, required Widget home}) => MaterialApp(
+Widget _app({Key? key, required Widget home}) => ValueListenableBuilder<ThemeMode>(
   key: key,
-  title: 'Meu App',
-  debugShowCheckedModeBanner: false,
-  theme: AppTheme.data,
-  home: home,
+  valueListenable: AppTheme.mode,
+  builder: (context, mode, _) => MaterialApp(
+    title: 'Meu App',
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightData,
+    darkTheme: AppTheme.darkData,
+    themeMode: mode,
+    home: home,
+  ),
 );
 
 class _AuthGate extends StatefulWidget {
@@ -137,26 +161,34 @@ class _AuthStatusScreen extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: AppTheme.pagePadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (onRetry == null) const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(message, textAlign: TextAlign.center),
-            if (onRetry != null)
-              TextButton(
-                onPressed: onRetry,
-                child: const Text('Tentar novamente'),
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Center(
+        child: Padding(
+          padding: AppTheme.pagePadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onRetry == null) const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.primaryAction),
               ),
-          ],
+              if (onRetry != null)
+                TextButton(
+                  onPressed: onRetry,
+                  child: const Text('Tentar novamente'),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _WorkoutArea extends StatefulWidget {

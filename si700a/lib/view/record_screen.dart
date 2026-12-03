@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_theme.dart';
 import '../bloc/history_bloc.dart';
+import '../config/app_theme.dart';
 import '../model/workout_session.dart';
-import 'workout_labels.dart';
 import '../provider/workout_data_provider.dart' show WorkoutSync;
+import 'workout_labels.dart';
 
 class RecordScreen extends StatefulWidget {
   const RecordScreen({super.key, required this.bloc});
@@ -22,14 +22,6 @@ class _RecordScreenState extends State<RecordScreen> {
       initialDate: widget.bloc.date ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(primary: AppTheme.accent),
-          ),
-          child: child!,
-        );
-      },
     );
     if (mounted && picked != null) widget.bloc.filter(picked);
   }
@@ -46,9 +38,10 @@ class _RecordScreenState extends State<RecordScreen> {
         duration: const Duration(seconds: 2),
         backgroundColor: isCompleted
             ? AppTheme.accentDark
-            : AppTheme.primaryAction,
+            : (AppTheme.isDark
+                  ? AppTheme.surfaceMuted
+                  : AppTheme.primaryAction),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -97,6 +90,7 @@ class _RecordScreenState extends State<RecordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return StreamBuilder<List<WorkoutSession>>(
       stream: widget.bloc.changes,
       initialData: widget.bloc.records,
@@ -125,14 +119,40 @@ class _RecordScreenState extends State<RecordScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('HISTÓRICO', style: AppTheme.title),
+                        Row(
+                          children: [
+                            Text('HISTÓRICO', style: AppTheme.title),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceMuted,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: AppTheme.borderSubtle,
+                                ),
+                              ),
+                              child: Text(
+                                '${filteredHistory.length}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         Container(
                           decoration: AppTheme.innerTile,
                           child: IconButton(
                             onPressed: () => _selectDate(context),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.calendar_month_rounded,
-                              size: 24,
+                              size: 22,
                               color: AppTheme.primaryAction,
                             ),
                             tooltip: 'Filtrar por data',
@@ -141,7 +161,7 @@ class _RecordScreenState extends State<RecordScreen> {
                       ],
                     ),
                     if (selectedDate != null) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -157,8 +177,8 @@ class _RecordScreenState extends State<RecordScreen> {
                           children: [
                             Text(
                               'Filtro: ${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}',
-                              style: const TextStyle(
-                                fontSize: 13,
+                              style: TextStyle(
+                                fontSize: 12.5,
                                 color: AppTheme.accent,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -166,8 +186,8 @@ class _RecordScreenState extends State<RecordScreen> {
                             const SizedBox(width: 8),
                             GestureDetector(
                               onTap: () => widget.bloc.filter(null),
-                              child: const Icon(
-                                Icons.close,
+                              child: Icon(
+                                Icons.close_rounded,
                                 size: 17,
                                 color: AppTheme.accent,
                               ),
@@ -180,21 +200,46 @@ class _RecordScreenState extends State<RecordScreen> {
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: AppTheme.sectionSpacing),
 
               // --- LISTA ROLÁVEL COM CHECKBOX ---
               Expanded(
                 child: filteredHistory.isEmpty
                     ? Center(
-                        child: Text(
-                          widget.bloc.sync == WorkoutSync.confirmed
-                              ? (selectedDate == null
-                                    ? 'Nenhum treino registrado.'
-                                    : 'Nenhum registro nesta data.')
-                              : 'Nenhum registro disponível nos dados locais.',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: AppTheme.textSecondary,
+                        child: Container(
+                          width: double.infinity,
+                          padding: AppTheme.cardPadding,
+                          decoration: AppTheme.card,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surfaceMuted,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 28,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                widget.bloc.sync == WorkoutSync.confirmed
+                                    ? (selectedDate == null
+                                          ? 'Nenhum treino registrado.'
+                                          : 'Nenhum registro nesta data.')
+                                    : 'Nenhum registro disponível nos dados locais.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       )
@@ -218,12 +263,26 @@ class _RecordScreenState extends State<RecordScreen> {
                               children: [
                                 if (!item.isRest) ...[
                                   Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: AppTheme.innerTile,
+                                    padding: const EdgeInsets.all(9),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.isDark
+                                          ? const Color(0xFFE2E8F0)
+                                          : (item.completed
+                                                ? AppTheme.accentSoft
+                                                : AppTheme.surfaceMuted),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: AppTheme.isDark
+                                            ? AppTheme.borderSubtle
+                                            : (item.completed
+                                                  ? AppTheme.accentBorder
+                                                  : AppTheme.borderSubtle),
+                                      ),
+                                    ),
                                     child: Image.asset(
                                       'assets/workouts/${item.category.name}.png',
-                                      width: 32,
-                                      height: 32,
+                                      width: 30,
+                                      height: 30,
                                       semanticLabel: workoutCategoryLabel(
                                         item.category,
                                       ),
@@ -236,13 +295,28 @@ class _RecordScreenState extends State<RecordScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        'Dia $formattedDate',
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppTheme.primaryAction,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            'Dia $formattedDate',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppTheme.textSecondary,
+                                            ),
+                                          ),
+                                          if (!item.isRest) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              '• ${workoutCategoryLabel(item.category)}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppTheme.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                       const SizedBox(height: 6),
                                       Container(
@@ -261,27 +335,23 @@ class _RecordScreenState extends State<RecordScreen> {
                                         ),
                                         child: Text(
                                           item.title,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
-                                            color: AppTheme.primaryAction,
-                                            fontWeight: FontWeight.w600,
+                                            color: item.completed
+                                                ? AppTheme.primaryAction
+                                                : AppTheme.textSecondary,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-
+                                const SizedBox(width: 6),
                                 Transform.scale(
-                                  scale: 1.15,
+                                  scale: 1.12,
                                   child: Checkbox(
                                     value: item.completed,
-                                    activeColor: AppTheme.accent,
-                                    checkColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
                                     onChanged: widget.bloc.writing(item.id)
                                         ? null
                                         : (value) async {
@@ -309,11 +379,12 @@ class _RecordScreenState extends State<RecordScreen> {
                                 ),
                                 IconButton(
                                   tooltip: 'Excluir registro',
+                                  visualDensity: VisualDensity.compact,
                                   onPressed: widget.bloc.writing(item.id)
                                       ? null
                                       : () => _confirmDelete(item),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
                                     color: AppTheme.textSecondary,
                                   ),
                                 ),
