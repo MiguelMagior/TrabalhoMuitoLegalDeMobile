@@ -71,6 +71,31 @@ class PlanBloc {
     _publish();
   }
 
+  Future<PlanSaveResult> togglePlanAlarm(WorkoutPlan plan, bool enabled) async {
+    if (_saving) return PlanSaveResult.busy;
+    _saving = true;
+    _publish();
+    try {
+      final result = await _provider.savePlan(
+        id: plan.id,
+        name: plan.name,
+        category: plan.category,
+        weekdays: plan.weekdays,
+        steps: plan.steps,
+        alarmEnabled: enabled,
+      );
+      if (_editingId == plan.id) _alarmEnabled = enabled;
+      return result.confirmed ? PlanSaveResult.saved : PlanSaveResult.pending;
+    } on Exception {
+      return PlanSaveResult.failed;
+    } on StateError {
+      return PlanSaveResult.failed;
+    } finally {
+      _saving = false;
+      _publish();
+    }
+  }
+
   Future<PlanSaveResult> save(String name, List<WorkoutStep> steps) async {
     if (_saving) return PlanSaveResult.busy;
     final title = name.trim();

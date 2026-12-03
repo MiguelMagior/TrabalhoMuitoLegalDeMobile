@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'bloc/auth_bloc.dart';
+import 'bloc/goals_bloc.dart';
 import 'bloc/history_bloc.dart';
 import 'bloc/overview_bloc.dart';
 import 'bloc/plan_bloc.dart';
 import 'config/app_theme.dart';
 import 'model/auth_user.dart';
 import 'provider/auth_data_provider.dart';
-import 'provider/workout_data_provider.dart';
 import 'provider/firestore_workout_data_provider.dart';
+import 'provider/workout_data_provider.dart';
 import 'view/login_screen.dart';
 import 'view/navigation_screen.dart';
 
@@ -33,8 +34,27 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late var _initialization = Future.sync(widget.initializeAuth);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (AppTheme.mode.value == ThemeMode.system && mounted) {
+      setState(() {});
+    }
+  }
 
   void _retry() {
     setState(() {
@@ -67,12 +87,17 @@ class _MyAppState extends State<MyApp> {
   );
 }
 
-MaterialApp _app({Key? key, required Widget home}) => MaterialApp(
+Widget _app({Key? key, required Widget home}) => ValueListenableBuilder<ThemeMode>(
   key: key,
-  title: 'Meu App',
-  debugShowCheckedModeBanner: false,
-  theme: AppTheme.data,
-  home: home,
+  valueListenable: AppTheme.mode,
+  builder: (context, mode, _) => MaterialApp(
+    title: 'Meu App',
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightData,
+    darkTheme: AppTheme.darkData,
+    themeMode: mode,
+    home: home,
+  ),
 );
 
 class _AuthGate extends StatefulWidget {
@@ -106,7 +131,6 @@ class _AuthGateState extends State<_AuthGate> {
     initialData: _bloc.state,
     builder: (context, snapshot) {
       final state = snapshot.requireData;
-      // Cada sessão tem seu próprio Navigator, inclusive quando há treino aberto.
       return _app(
         key: ValueKey(state.sessionRevision),
         home: switch (state.session) {
@@ -137,26 +161,34 @@ class _AuthStatusScreen extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: AppTheme.pagePadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (onRetry == null) const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(message, textAlign: TextAlign.center),
-            if (onRetry != null)
-              TextButton(
-                onPressed: onRetry,
-                child: const Text('Tentar novamente'),
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Center(
+        child: Padding(
+          padding: AppTheme.pagePadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onRetry == null) const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.primaryAction),
               ),
-          ],
+              if (onRetry != null)
+                TextButton(
+                  onPressed: onRetry,
+                  child: const Text('Tentar novamente'),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _WorkoutArea extends StatefulWidget {
@@ -182,9 +214,24 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
   late final _history = HistoryBloc(_provider);
   late final _plans = PlanBloc(_provider);
   late final _overview = OverviewBloc(_provider, null);
+  late final _goals = GoalsBloc(_provider, _overview);
+
+  @override
+  void didUpdateWidget(covariant _WorkoutArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.user.uid != oldWidget.user.uid ||
+        widget.user.displayName != oldWidget.user.displayName ||
+        widget.user.email != oldWidget.user.email) {
+      final provider = _provider;
+      if (provider is FirestoreWorkoutDataProvider) {
+        provider.updateUser(widget.user);
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _goals.dispose();
     _history.dispose();
     _plans.dispose();
     _overview.dispose();
@@ -228,6 +275,7 @@ class _WorkoutAreaState extends State<_WorkoutArea> {
     history: _history,
     plans: _plans,
     overview: _overview,
+    goals: _goals,
     onSignOut: widget.busy || _waitingToSignOut ? null : _signOut,
   );
 }

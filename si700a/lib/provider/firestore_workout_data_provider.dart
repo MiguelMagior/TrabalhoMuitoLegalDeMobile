@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../model/auth_user.dart';
+import '../model/workout_goal.dart';
 import '../model/workout_plan.dart';
 import '../model/workout_profile.dart';
 import '../model/workout_session.dart';
@@ -13,19 +14,24 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   FirestoreWorkoutDataProvider(AuthUser user, {FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance,
       _uid = user.uid,
-      profile = WorkoutProfile(
-        name: user.displayName ?? 'Nome do Usuário',
-        email: user.email ?? '',
-      ) {
+      _profile = _buildProfile(user) {
+    _startProfileFeed();
     _plans.start();
     _sessions.start();
+    _goals.start();
   }
 
   final FirebaseFirestore _firestore;
   final String _uid;
+  WorkoutProfile _profile;
+  String? _storedName;
+  final _profileChanges = StreamController<WorkoutProfile?>.broadcast();
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
+
   late final _user = _firestore.collection('users').doc(_uid);
   late final _planDocs = _user.collection('workoutPlans');
   late final _sessionDocs = _user.collection('workoutSessions');
+  late final _goalDocs = _user.collection('goals');
   late final _plans = _WorkoutFeed(
     _planDocs.orderBy('name'),
     (doc) => WorkoutPlan.fromMap(doc.id, doc.data()),
@@ -33,6 +39,10 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   late final _sessions = _WorkoutFeed(
     _sessionDocs.orderBy('startedAt', descending: true),
     (doc) => FirestoreWorkoutCodec.readSession(doc.id, doc.data()),
+  );
+  late final _goals = _WorkoutFeed(
+    _goalDocs.orderBy('title'),
+    (doc) => WorkoutGoal.fromMap(doc.id, doc.data()),
   );
   final _writes = <Future<void>>{};
   bool _closing = false;
@@ -43,35 +53,176 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   void dismissWriteRejection() {
     writeRejected = false;
     _plans.publish();
+    _goals.publish();
   }
 
   bool _disposed = false;
 
+  static WorkoutProfile _buildProfile(
+    AuthUser user, {
+    String? storedName,
+    double? weightKg,
+    double? heightM,
+  }) {
+    final displayName = user.displayName?.trim();
+    final email = user.email?.trim() ?? '';
+    final fallbackName = email.contains('@')
+        ? email.split('@').first
+        : 'Nome do Usuário';
+    final resolvedName = (storedName != null && storedName.isNotEmpty)
+        ? storedName
+        : (displayName != null && displayName.isNotEmpty)
+        ? displayName
+        : fallbackName;
+    return WorkoutProfile(
+      name: resolvedName,
+      email: email,
+      weightKg: weightKg,
+      heightM: heightM,
+    );
+  }
+
+  void _startProfileFeed() {
+    _profileSub = _user.snapshots(includeMetadataChanges: true).listen(
+      (snapshot) {
+        final data = snapshot.data();
+        if (data == null) return;
+        final rawName = data['name'];
+        final rawWeight = data['weightKg'];
+        final rawHeight = data['heightM'];
+        final snapshotName = rawName is String && rawName.trim().isNotEmpty
+            ? rawName.trim()
+            : null;
+        if (snapshotName != null) _storedName = snapshotName;
+        final nextName = _storedName ?? _profile.name;
+        final weightKg = rawWeight is num ? rawWeight.toDouble() : null;
+        final heightM = rawHeight is num ? rawHeight.toDouble() : null;
+        if (nextName == _profile.name &&
+            weightKg == _profile.weightKg &&
+            heightM == _profile.heightM) {
+          return;
+        }
+        _profile = WorkoutProfile(
+          name: nextName,
+          email: _profile.email,
+          weightKg: weightKg ?? _profile.weightKg,
+          heightM: heightM ?? _profile.heightM,
+        );
+        if (!_profileChanges.isClosed) _profileChanges.add(_profile);
+      },
+      onError: (_) {},
+    );
+  }
+
+  void updateUser(AuthUser user) {
+    final next = _buildProfile(
+      user,
+      storedName: _storedName,
+      weightKg: _profile.weightKg,
+      heightM: _profile.heightM,
+    );
+    if (next.name == _profile.name && next.email == _profile.email) return;
+    _profile = next;
+    if (!_profileChanges.isClosed) _profileChanges.add(_profile);
+    _plans.publish();
+  }
+
   @override
-  final WorkoutProfile profile;
+  WorkoutProfile get profile => _profile;
+  @override
+  Stream<WorkoutProfile?> get profileChanges => _profileChanges.stream;
   @override
   List<WorkoutPlan> get plans => _plans.values;
   @override
   List<WorkoutSession> get sessions => _sessions.values;
   @override
+  List<WorkoutGoal> get goals => _goals.values;
+  @override
   Stream<List<WorkoutPlan>> get planChanges => _plans.changes;
   @override
   Stream<List<WorkoutSession>> get sessionChanges => _sessions.changes;
   @override
+  Stream<List<WorkoutGoal>> get goalChanges => _goals.changes;
+  @override
   WorkoutSync get planSync => _plans.sync;
+  @override
+  WorkoutSync get sessionSync => _sessions.sync;
+  @override
+  WorkoutSync get goalSync => _goals.sync;
 
   @override
   bool get hasPendingWrites =>
       _writes.isNotEmpty ||
       planSync == WorkoutSync.pending ||
-      sessionSync == WorkoutSync.pending;
-  @override
-  WorkoutSync get sessionSync => _sessions.sync;
+      sessionSync == WorkoutSync.pending ||
+      goalSync == WorkoutSync.pending;
 
   @override
   Future<void> retryReads() async {
     if (_disposed) return;
-    await Future.wait([_plans.retry(), _sessions.retry()]);
+    await Future.wait([_plans.retry(), _sessions.retry(), _goals.retry()]);
+  }
+
+  @override
+  Future<bool> saveProfileName(String name) async {
+    _checkWrites();
+    final normalized = name.trim();
+    if (normalized.isEmpty) return false;
+
+    _storedName = normalized;
+    _profile = _profile.copyWith(name: normalized);
+    if (!_profileChanges.isClosed) _profileChanges.add(_profile);
+
+    final payload = <String, Object?>{
+      'name': normalized,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    final write = _user.set(payload, SetOptions(merge: true));
+    _writes.add(write);
+    _plans.publish();
+    try {
+      await write;
+      return true;
+    } finally {
+      _writes.remove(write);
+      _plans.publish();
+    }
+  }
+
+  @override
+  Future<bool> saveBodyMetrics({double? weightKg, double? heightM}) async {
+    _checkWrites();
+    final normalizedWeight = weightKg == null
+        ? null
+        : (weightKg.clamp(20.0, 350.0) * 10).round() / 10;
+    final normalizedHeight = heightM == null
+        ? null
+        : (heightM.clamp(0.8, 2.5) * 100).round() / 100;
+    if (normalizedWeight == null && normalizedHeight == null) return false;
+
+    _profile = _profile.copyWith(
+      weightKg: normalizedWeight,
+      heightM: normalizedHeight,
+    );
+    if (!_profileChanges.isClosed) _profileChanges.add(_profile);
+
+    final payload = <String, Object?>{
+      if (normalizedWeight != null) 'weightKg': normalizedWeight,
+      if (normalizedHeight != null) 'heightM': normalizedHeight,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    final write = _user.set(payload, SetOptions(merge: true));
+    _writes.add(write);
+    _plans.publish();
+    try {
+      await write;
+      return true;
+    } finally {
+      _writes.remove(write);
+      _plans.publish();
+    }
   }
 
   @override
@@ -109,6 +260,38 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
       ),
     );
     return (plan: plan, confirmed: confirmed);
+  }
+
+  @override
+  Future<({WorkoutGoal goal, bool confirmed})> saveGoal({
+    String? id,
+    required String title,
+    required GoalMetric metric,
+    required int target,
+  }) async {
+    _checkWrites();
+    final doc = id == null ? _goalDocs.doc() : _goalDocs.doc(id);
+    final goal = WorkoutGoal(
+      id: doc.id,
+      title: title,
+      metric: metric,
+      target: target,
+    );
+    final data = {
+      ...goal.toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    final goalValue = jsonEncode(goal.toMap());
+    final confirmed = await _write(
+      _goals,
+      () => id == null
+          ? doc.set({...data, 'createdAt': FieldValue.serverTimestamp()})
+          : doc.update(data),
+      (goals) => goals.any(
+        (entry) => entry.id == doc.id && jsonEncode(entry.toMap()) == goalValue,
+      ),
+    );
+    return (goal: goal, confirmed: confirmed);
   }
 
   @override
@@ -150,6 +333,13 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
     (sessions) => sessions.every((entry) => entry.id != id),
   );
 
+  @override
+  Future<bool> deleteGoal(String id) => _write(
+    _goals,
+    () => _goalDocs.doc(id).delete(),
+    (goals) => goals.every((entry) => entry.id != id),
+  );
+
   // The SDK owns the write queue. A matching native snapshot can release the UI
   // while the original Future still tracks acknowledgement and rejection.
   Future<bool> _write<T>(
@@ -181,6 +371,7 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
       final write = operation();
       _writes.add(write);
       _plans.publish();
+      if (!identical(feed, _plans)) feed.publish();
       final server = write
           .then<bool>(
             (_) => true,
@@ -192,6 +383,7 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
           .whenComplete(() {
             _writes.remove(write);
             _plans.publish();
+            if (!identical(feed, _plans)) feed.publish();
           });
       return await Future.any([server, local.future]);
     } finally {
@@ -225,8 +417,11 @@ class FirestoreWorkoutDataProvider implements WorkoutDataProvider {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_profileSub?.cancel());
+    unawaited(_profileChanges.close());
     _plans.dispose();
     _sessions.dispose();
+    _goals.dispose();
   }
 }
 

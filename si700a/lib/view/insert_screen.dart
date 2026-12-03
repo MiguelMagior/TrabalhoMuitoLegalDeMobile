@@ -41,6 +41,7 @@ class _InsertScreenState extends State<InsertScreen> {
   }
 
   Future<void> _salvarTreino() async {
+    FocusScope.of(context).unfocus();
     final name = _nomeController.text;
     final result = await widget.bloc.save(name, [
       for (final fields in _etapas)
@@ -63,7 +64,7 @@ class _InsertScreenState extends State<InsertScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: result == PlanSaveResult.saved
-            ? Colors.green.shade700
+            ? AppTheme.accentDark
             : null,
         behavior: SnackBarBehavior.floating,
       ),
@@ -104,10 +105,13 @@ class _InsertScreenState extends State<InsertScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<void>(
-    stream: widget.bloc.changes,
-    builder: (context, snapshot) => _buildForm(),
-  );
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    return StreamBuilder<void>(
+      stream: widget.bloc.changes,
+      builder: (context, snapshot) => _buildForm(),
+    );
+  }
 
   Widget _buildForm() {
     final bloc = widget.bloc;
@@ -115,7 +119,7 @@ class _InsertScreenState extends State<InsertScreen> {
     final editingId = bloc.editingId;
     final exists = savedPlans.any((plan) => plan.id == editingId);
     return Scaffold(
-      backgroundColor: AppTheme.background, // Fundo padrão das outras telas
+      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppTheme.pagePadding,
@@ -130,133 +134,169 @@ class _InsertScreenState extends State<InsertScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('CADASTRAR TREINO', style: AppTheme.title),
-                    const SizedBox(height: AppTheme.sectionSpacing),
-                    if (savedPlans.isNotEmpty)
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: exists ? editingId : '',
-                        onChanged: bloc.saving
-                            ? null
-                            : (id) {
-                                _edit(
-                                  savedPlans
-                                      .where((plan) => plan.id == id)
-                                      .firstOrNull,
-                                );
-                              },
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('Novo treino'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          exists ? 'EDITAR TREINO' : 'CADASTRAR TREINO',
+                          style: AppTheme.title,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                          for (final plan in savedPlans)
-                            DropdownMenuItem(
-                              value: plan.id,
-                              child: Text(
-                                plan.name,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentSoft,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppTheme.accentBorder),
+                          ),
+                          child: Text(
+                            exists ? 'EDIÇÃO' : 'NOVO',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: AppTheme.accent,
                             ),
-                        ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (savedPlans.isNotEmpty) ...[
+                      Text('SELECIONAR PLANO', style: AppTheme.sectionLabel),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: AppTheme.innerTile,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            isExpanded: true,
+                            value: exists ? editingId : '',
+                            dropdownColor: AppTheme.surface,
+                            icon: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: AppTheme.primaryAction,
+                            ),
+                            onChanged: bloc.saving
+                                ? null
+                                : (id) {
+                                    _edit(
+                                      savedPlans
+                                          .where((plan) => plan.id == id)
+                                          .firstOrNull,
+                                    );
+                                  },
+                            items: [
+                              DropdownMenuItem(
+                                value: '',
+                                child: Text(
+                                  'Novo treino',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.primaryAction,
+                                  ),
+                                ),
+                              ),
+                              for (final plan in savedPlans)
+                                DropdownMenuItem(
+                                  value: plan.id,
+                                  child: Text(
+                                    plan.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.primaryAction,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
+                      const SizedBox(height: 8),
+                    ],
 
                     if (editingId != null)
-                      TextButton.icon(
-                        onPressed: bloc.saving
-                            ? null
-                            : () {
-                                if (exists) {
-                                  _confirmDelete(editingId);
-                                } else {
-                                  _edit(null);
-                                }
-                              },
-                        icon: Icon(exists ? Icons.delete_outline : Icons.add),
-                        label: Text(
-                          exists ? 'Excluir plano' : 'Novo formulário',
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TextButton.icon(
+                          onPressed: bloc.saving
+                              ? null
+                              : () {
+                                  if (exists) {
+                                    _confirmDelete(editingId);
+                                  } else {
+                                    _edit(null);
+                                  }
+                                },
+                          icon: Icon(
+                            exists ? Icons.delete_outline : Icons.add_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            exists ? 'Excluir plano' : 'Novo formulário',
+                          ),
                         ),
                       ),
 
                     // Campo NOME
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 100,
-                          child: Text(
-                            'NOME',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            controller: _nomeController,
-                            decoration: AppTheme.formField('Ex: Treino A'),
-                          ),
-                        ),
-                      ],
+                    Text('NOME DO TREINO', style: AppTheme.sectionLabel),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _nomeController,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: TextStyle(color: AppTheme.primaryAction),
+                      decoration: AppTheme.formField('Ex: Treino A — Superiores'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     // Campo CATEGORIA
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 100,
-                          child: Text(
-                            'CATEGORIA',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
+                    Text('CATEGORIA', style: AppTheme.sectionLabel),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: AppTheme.innerTile,
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<WorkoutCategory>(
+                          value: bloc.category,
+                          isExpanded: true,
+                          dropdownColor: AppTheme.surface,
+                          icon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppTheme.primaryAction,
                           ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<WorkoutCategory>(
-                                value: bloc.category,
-                                isExpanded: true,
-                                items: [
-                                  for (final category in WorkoutCategory.values)
-                                    DropdownMenuItem(
-                                      value: category,
-                                      child: Text(
-                                        workoutCategoryLabel(category),
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (value) {
-                                  if (value != null) bloc.selectCategory(value);
-                                },
+                          items: [
+                            for (final category in WorkoutCategory.values)
+                              DropdownMenuItem(
+                                value: category,
+                                child: Text(
+                                  workoutCategoryLabel(category),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.primaryAction,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) bloc.selectCategory(value);
+                          },
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // AGENDAR - DIA DA SEMANA
-                    const Text(
-                      'AGENDAR - DIA DA SEMANA',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
+
+                    // AGENDAR - DIA DA SEMANA
+                    Text(
+                      'AGENDAR — DIAS DA SEMANA',
+                      style: AppTheme.sectionLabel,
+                    ),
+                    const SizedBox(height: 12),
 
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: List.generate(7, (index) {
                         final day = index == 0 ? DateTime.sunday : index;
                         final isSelected = bloc.weekdays.contains(day);
@@ -264,28 +304,41 @@ class _InsertScreenState extends State<InsertScreen> {
                           onTap: () => bloc.toggleDay(day),
                           child: Column(
                             children: [
-                              Container(
-                                width: 32,
-                                height: 32,
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                width: 36,
+                                height: 36,
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? AppTheme.positive
-                                      : Colors.transparent,
+                                      ? AppTheme.accent
+                                      : AppTheme.surfaceMuted,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: isSelected
-                                        ? Colors.transparent
-                                        : Colors.grey.shade600,
-                                    width: 2.5,
+                                        ? AppTheme.accent
+                                        : AppTheme.borderSubtle,
+                                    width: 1.8,
                                   ),
                                 ),
+                                child: isSelected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      )
+                                    : null,
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 workoutWeekdayLabels[index],
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
                                 ),
                               ),
                             ],
@@ -293,25 +346,42 @@ class _InsertScreenState extends State<InsertScreen> {
                         );
                       }),
                     ),
-                    const SizedBox(height: AppTheme.sectionSpacing),
+                    const SizedBox(height: 18),
 
-                    // ALARME?
-                    Row(
-                      children: [
-                        const Text(
-                          'ALARME?',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                    // ALARME
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      decoration: AppTheme.innerTile,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.notifications_active_outlined,
+                                size: 20,
+                                color: AppTheme.accent,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Lembrete no dia agendado',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primaryAction,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Switch(
-                          value: bloc.alarmEnabled,
-                          activeThumbColor: AppTheme.positive,
-                          onChanged: bloc.setAlarm,
-                        ),
-                      ],
+                          Switch(
+                            value: bloc.alarmEnabled,
+                            onChanged: bloc.setAlarm,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -327,16 +397,33 @@ class _InsertScreenState extends State<InsertScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'ETAPAS',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('ETAPAS', style: AppTheme.title),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceMuted,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: Text(
+                            '${_etapas.length}/12',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Lista de Etapas
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -345,50 +432,75 @@ class _InsertScreenState extends State<InsertScreen> {
                         final fields = _etapas[index];
                         return Padding(
                           key: ObjectKey(fields),
-                          padding: const EdgeInsets.only(bottom: 12.0),
+                          padding: const EdgeInsets.only(bottom: 10.0),
                           child: Row(
                             children: [
-                              Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                              Container(
+                                width: 28,
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.isDark
+                                      ? AppTheme.surfaceMuted
+                                      : AppTheme.primaryAction,
+                                  shape: BoxShape.circle,
+                                  border: AppTheme.isDark
+                                      ? Border.all(color: AppTheme.borderSubtle)
+                                      : null,
+                                ),
+                                child: Text(
+                                  '${index + 1}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.isDark
+                                        ? AppTheme.primaryAction
+                                        : Colors.white,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              // Campo Descrição do Exercício
+                              const SizedBox(width: 10),
                               Expanded(
                                 flex: 3,
                                 child: TextField(
                                   controller: fields.name,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: TextStyle(
+                                    color: AppTheme.primaryAction,
+                                  ),
                                   decoration: AppTheme.formField(
                                     'Exercício',
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
+                                      horizontal: 12,
+                                      vertical: 11,
                                     ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              // Campo Detalhes (Reps/Peso)
                               Expanded(
-                                flex: 1,
+                                flex: 2,
                                 child: TextField(
                                   controller: fields.detail,
+                                  style: TextStyle(
+                                    color: AppTheme.primaryAction,
+                                  ),
                                   decoration: AppTheme.formField(
                                     'Qtd/Tempo',
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 8,
+                                      horizontal: 12,
+                                      vertical: 11,
                                     ),
                                   ),
                                 ),
                               ),
                               if (_etapas.length > 1)
                                 IconButton(
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
+                                  tooltip: 'Remover etapa',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    Icons.remove_circle_outline_rounded,
                                     color: AppTheme.accent,
                                   ),
                                   onPressed: () => setState(
@@ -401,17 +513,30 @@ class _InsertScreenState extends State<InsertScreen> {
                       },
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
 
-                    // Botão Adicionar Etapa (+)
-                    Center(
-                      child: IconButton(
-                        onPressed: () =>
-                            setState(() => _etapas.add(_StepFields())),
-                        iconSize: 36,
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _etapas.length >= 12
+                            ? null
+                            : () => setState(() => _etapas.add(_StepFields())),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.accent,
+                          side: BorderSide(color: AppTheme.accentBorder),
+                          backgroundColor: AppTheme.accentSoft,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         icon: const Icon(
-                          Icons.add_circle_outline,
-                          color: AppTheme.primaryAction,
+                          Icons.add_circle_outline_rounded,
+                          size: 20,
+                        ),
+                        label: const Text(
+                          'Adicionar etapa',
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -432,7 +557,8 @@ class _InsertScreenState extends State<InsertScreen> {
                     bloc.saving ? 'Aguardando confirmação…' : 'Salvar Treino',
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),

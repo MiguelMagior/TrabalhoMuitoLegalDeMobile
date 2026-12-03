@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_theme.dart';
-
 import '../bloc/training_bloc.dart';
+import '../config/app_theme.dart';
 
 class TrainingScreen extends StatefulWidget {
   const TrainingScreen({super.key, required this.createBloc});
@@ -53,7 +52,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
         content: Row(
           children: [
             Icon(
-              confirmed ? Icons.check_circle : Icons.schedule,
+              confirmed ? Icons.check_circle_rounded : Icons.schedule_rounded,
               color: Colors.white,
             ),
             const SizedBox(width: 12),
@@ -63,43 +62,55 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     ? 'TREINO REGISTRADO!'
                     : 'Treino salvo no dispositivo. Sincronização pendente.',
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
                   color: Colors.white,
                 ),
               ),
             ),
           ],
         ),
-        backgroundColor: confirmed ? AppTheme.positive : AppTheme.primaryAction,
+        backgroundColor: confirmed
+            ? AppTheme.accentDark
+            : (AppTheme.isDark
+                  ? AppTheme.surfaceMuted
+                  : AppTheme.primaryAction),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<void>(
-    stream: _bloc.changes,
-    builder: (context, snapshot) => _buildTraining(),
-  );
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    return StreamBuilder<void>(
+      stream: _bloc.changes,
+      builder: (context, snapshot) => _buildTraining(),
+    );
+  }
 
   Widget _buildTraining() {
     final startTime = _bloc.startedAt;
     final todayFormatted =
         '${startTime.day.toString().padLeft(2, '0')}/${startTime.month.toString().padLeft(2, '0')}/${startTime.year}';
+    final totalSteps = _bloc.plan.steps.length;
+    var completedSteps = 0;
+    for (var i = 0; i < totalSteps; i++) {
+      if (_bloc.isChecked(i)) completedSteps++;
+    }
+    final stepProgress = totalSteps == 0 ? 0.0 : completedSteps / totalSteps;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text(
-          'Treino em Andamento',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          _bloc.plan.name.isEmpty ? 'Treino em Andamento' : _bloc.plan.name,
         ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        foregroundColor: Colors.black,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -107,55 +118,121 @@ class _TrainingScreenState extends State<TrainingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // --- CARD 1: PAINEL DO CRONÓMETRO E HORÁRIOS ---
+              // --- CARD 1: PAINEL DO CRONÔMETRO E HORÁRIOS ---
               Container(
                 width: double.infinity,
                 padding: AppTheme.cardPadding,
                 decoration: AppTheme.card,
                 child: Column(
                   children: [
-                    const Text(
-                      'FINALIZAR TREINO',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Dia $todayFormatted',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade600,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Dia $todayFormatted',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _bloc.isRunning
+                                ? AppTheme.accentSoft
+                                : AppTheme.surfaceMuted,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _bloc.isRunning
+                                  ? AppTheme.accentBorder
+                                  : AppTheme.borderSubtle,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: _bloc.isRunning
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _bloc.isRunning ? 'EM ANDAMENTO' : 'PAUSADO',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: _bloc.isRunning
+                                      ? AppTheme.accent
+                                      : AppTheme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
 
-                    // Tempo decorrido (Cronómetro)
-                    Text(
-                      _formatDuration(_bloc.elapsed.inSeconds),
-                      style: const TextStyle(
-                        fontSize: 38,
-                        letterSpacing: 2.0,
-                        color: AppTheme.primaryAction,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      decoration: AppTheme.innerTile,
+                      child: Center(
+                        child: Text(
+                          _formatDuration(_bloc.elapsed.inSeconds),
+                          style: TextStyle(
+                            fontSize: 42,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 2.0,
+                            color: AppTheme.primaryAction,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
 
-                    // Botão Pausar / Retomar
-                    ElevatedButton.icon(
-                      onPressed: _bloc.toggleTimer,
-                      icon: Icon(
-                        _bloc.isRunning ? Icons.pause : Icons.play_arrow,
-                      ),
-                      label: Text(_bloc.isRunning ? 'Pausar' : 'Retomar'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _bloc.isRunning
-                            ? Colors.deepOrange
-                            : AppTheme.positive,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: _bloc.toggleTimer,
+                        icon: Icon(
+                          _bloc.isRunning
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                        label: Text(
+                          _bloc.isRunning
+                              ? 'Pausar Cronômetro'
+                              : 'Retomar Cronômetro',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _bloc.isRunning
+                              ? (AppTheme.isDark
+                                    ? AppTheme.surfaceMuted
+                                    : AppTheme.primaryAction)
+                              : AppTheme.accent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          side: _bloc.isRunning && AppTheme.isDark
+                              ? BorderSide(color: AppTheme.borderSubtle)
+                              : null,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),
@@ -164,21 +241,20 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     const Divider(height: 1),
                     const SizedBox(height: 12),
 
-                    // Horário de Início
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.access_time,
-                          size: 18,
-                          color: Colors.grey,
+                        Icon(
+                          Icons.access_time_rounded,
+                          size: 17,
+                          color: AppTheme.textSecondary,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           'Hora de Início: ${_formatTime(startTime)}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.primaryAction,
                           ),
                         ),
@@ -198,11 +274,32 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'ETAPAS',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('ETAPAS', style: AppTheme.title),
+                        Text(
+                          '$completedSteps/$totalSteps concluídas',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: completedSteps == totalSteps && totalSteps > 0
+                                ? AppTheme.accent
+                                : AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: stepProgress,
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceMuted,
+                        valueColor: AlwaysStoppedAnimation(
+                          AppTheme.accent,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -215,20 +312,50 @@ class _TrainingScreenState extends State<TrainingScreen> {
                         final etapa = _bloc.plan.steps[index];
                         final checked = _bloc.isChecked(index);
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12.0),
-                          padding: const EdgeInsets.all(12.0),
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          margin: const EdgeInsets.only(bottom: 10.0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
+                            color: checked
+                                ? AppTheme.accentSoft
+                                : AppTheme.surfaceMuted,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: checked
+                                  ? AppTheme.accentBorder
+                                  : AppTheme.borderSubtle,
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                              Container(
+                                width: 28,
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: checked
+                                      ? AppTheme.accent
+                                      : (AppTheme.isDark
+                                            ? AppTheme.surface
+                                            : AppTheme.primaryAction),
+                                  shape: BoxShape.circle,
+                                  border: !checked && AppTheme.isDark
+                                      ? Border.all(color: AppTheme.borderSubtle)
+                                      : null,
+                                ),
+                                child: Text(
+                                  '${index + 1}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: !checked && AppTheme.isDark
+                                        ? AppTheme.primaryAction
+                                        : Colors.white,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -240,33 +367,30 @@ class _TrainingScreenState extends State<TrainingScreen> {
                                       etapa.name,
                                       style: TextStyle(
                                         fontSize: 15,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
+                                        color: checked
+                                            ? AppTheme.textSecondary
+                                            : AppTheme.primaryAction,
                                         decoration: checked
                                             ? TextDecoration.lineThrough
                                             : null,
                                       ),
                                     ),
-                                    Text(
-                                      etapa.detail,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.grey.shade600,
+                                    if (etapa.detail.isNotEmpty)
+                                      Text(
+                                        etapa.detail,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppTheme.textSecondary,
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),
-
-                              // Checkbox
                               Transform.scale(
-                                scale: 1.2,
+                                scale: 1.12,
                                 child: Checkbox(
                                   value: checked,
-                                  activeColor: AppTheme.primaryAction,
-                                  checkColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
                                   onChanged: (value) {
                                     if (value != null) {
                                       _bloc.setStepChecked(index, value);
@@ -283,7 +407,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
 
               // --- BOTÃO CONCLUIR ---
               SizedBox(
@@ -292,16 +416,20 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 child: ElevatedButton(
                   onPressed: _bloc.saving ? null : _concluirTreino,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.positive,
+                    backgroundColor: AppTheme.accent,
                     foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    elevation: 2,
                   ),
                   child: Text(
                     _bloc.saving ? 'AGUARDANDO CONFIRMAÇÃO…' : 'CONCLUIR',
-                    style: const TextStyle(fontSize: 18, letterSpacing: 1.0),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                    ),
                   ),
                 ),
               ),
